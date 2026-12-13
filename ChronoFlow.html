@@ -9,21 +9,22 @@
   <meta name="apple-mobile-web-app-title" content="旅日手帳" />
   <title>旅日手帳 TabiNote — 行程規劃</title>
 
-  <!-- PWA Manifest (若同目錄有 manifest.json 則直接讀取，並內建備用圖示) -->
+  <!-- PWA Manifest -->
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='26' fill='%23FAF6EE'/%3E%3Crect x='26' y='18' width='76' height='92' rx='10' fill='%23C49A6C' stroke='%235C4B3C' stroke-width='4'/%3E%3Crect x='26' y='18' width='16' height='92' rx='6' fill='%238C6B4F' stroke='%235C4B3C' stroke-width='4'/%3E%3Crect x='86' y='20' width='8' height='88' fill='%236B9080'/%3E%3Crect x='48' y='38' width='32' height='24' rx='4' fill='%23FFFDF9' stroke='%235C4B3C' stroke-width='3'/%3E%3Ccircle cx='64' cy='50' r='7' fill='none' stroke='%23E07A5F' stroke-width='3'/%3E%3C/svg%3E" />
 
-  <!-- Fonts: Zen Maru Gothic (日系圓潤手帳感) + Patrick Hand (手寫數字) -->
+  <!-- Fonts: Zen Maru Gothic + Patrick Hand -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet" />
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- SortableJS for smooth mobile drag & drop -->
+  <!-- SortableJS for mobile drag & drop -->
   <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/Sortable.min.js"></script>
-  <!-- QRCodeJS for TOTP 2FA QR generation -->
-  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <!-- Leaflet for interactive map itinerary preview -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <script>
     tailwind.config = {
@@ -120,7 +121,7 @@
       box-shadow: 0 0 0 2px rgba(196, 154, 108, 0.25);
     }
 
-    /* 紙膠帶裝飾 (Washi Tape) */
+    /* 紙膠帶裝飾 */
     .washi-tape {
       position: absolute;
       top: -9px;
@@ -168,7 +169,6 @@
       border-top: 1.5px dashed #CEBDA9;
     }
 
-    /* 隱藏捲軸但保留滑動 */
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
@@ -182,12 +182,10 @@
       z-index: 20;
     }
 
-    /* 安全區底部導覽 */
     .safe-bottom {
       padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
     }
 
-    /* 進度條手繪條紋 */
     .striped-bar {
       background-image: repeating-linear-gradient(
         -45deg,
@@ -198,7 +196,66 @@
       );
     }
 
-    /* 動畫 */
+    /* Leaflet 手帳暖色地圖風格 */
+    .journal-map.warm-filter .leaflet-tile-pane {
+      filter: sepia(0.14) saturate(0.9) contrast(0.98) brightness(1.01);
+    }
+    .journal-map .leaflet-popup-content-wrapper {
+      background-color: #FFFDF8;
+      color: #4A3B32;
+      border: 1.8px solid #6D5849;
+      border-radius: 14px;
+      box-shadow: 3px 3px 0px #E5DAC8;
+      font-family: 'Zen Maru Gothic', sans-serif;
+    }
+    .journal-map .leaflet-popup-tip {
+      background-color: #FFFDF8;
+      border-right: 1.5px solid #6D5849;
+      border-bottom: 1.5px solid #6D5849;
+    }
+    .journal-map .leaflet-control-attribution {
+      font-size: 9px;
+      background: rgba(250, 246, 238, 0.78) !important;
+      color: #847163;
+    }
+    .map-pin-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      border: 2px solid #4A3B32;
+      box-shadow: 1.5px 2px 0 rgba(74,59,50,0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .map-pin-badge > span {
+      transform: rotate(45deg);
+      color: #FFFFFF;
+      font-family: 'Patrick Hand', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    /* 小日曆元件樣式 */
+    .mini-cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 3px;
+    }
+    .mini-cal-cell {
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      font-size: 0.8rem;
+      font-family: 'Patrick Hand', 'Zen Maru Gothic', sans-serif;
+      transition: background-color 0.12s ease, transform 0.1s ease;
+    }
+    .mini-cal-cell:active { transform: scale(0.92); }
+
     @keyframes popIn {
       from { opacity: 0; transform: translateY(10px) scale(0.98); }
       to { opacity: 1; transform: translateY(0) scale(1); }
@@ -208,27 +265,25 @@
 </head>
 <body class="min-h-screen flex justify-center">
 
-  <!-- 手機版型主容器 (最大寬度 480px，手機上為全螢幕 PWA) -->
+  <!-- 手機版型主容器 -->
   <div id="app-shell" class="w-full max-w-[480px] min-h-screen journal-paper relative shadow-2xl flex flex-col overflow-x-hidden">
 
     <!-- ==================== 1. 登入 / 驗證覆蓋畫面 ==================== -->
     <section id="auth-screen" class="fixed inset-0 z-50 flex justify-center bg-[#EFE8DC]/95 backdrop-blur-sm overflow-y-auto">
       <div class="w-full max-w-[480px] min-h-screen journal-paper px-5 py-8 flex flex-col justify-center">
-        <!-- 標題徽章 -->
         <div class="text-center mb-6">
           <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#C49A6C] border-2 border-[#5C4B3C] shadow-[3px_3px_0_#D8C8B4] mb-3 relative">
             <span class="text-3xl">📒</span>
             <span class="absolute -top-2 -right-2 bg-[#E07A5F] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full border border-[#5C4B3C]">PWA</span>
           </div>
           <h1 class="text-2xl font-bold tracking-wider text-ink">旅日手帳 TabiNote</h1>
-          <p class="text-xs text-inkLight mt-1">手繪感行程規劃・機酒票券・旅伴雙幣分帳</p>
+          <p class="text-xs text-inkLight mt-1">手繪感行程規劃・地圖導航・旅伴雙幣分帳</p>
         </div>
 
         <!-- 畫面 A：登入與註冊 -->
         <div id="auth-view-login" class="sketch-card p-5 pt-6 animate-pop">
           <div class="washi-tape bg-[#E9C46A]"></div>
 
-          <!-- Google 登入 -->
           <button id="btn-google-login" type="button" class="sketch-btn w-full py-2.5 px-4 bg-white flex items-center justify-center gap-2.5 font-bold text-sm text-ink hover:bg-[#FAF6EE]">
             <svg class="w-5 h-5" viewBox="0 0 24 24">
               <path fill="#EA4335" d="M12 5.04c1.94 0 3.51.68 4.75 1.81l3.48-3.48C18.12 1.44 15.32.25 12 .25 7.31.25 3.26 2.94 1.29 6.86l4.06 3.15C6.31 7.12 8.93 5.04 12 5.04z"/>
@@ -241,14 +296,13 @@
 
           <div class="flex items-center my-4 gap-3">
             <div class="flex-1 dashed-divider"></div>
-            <span class="text-xs text-inkLight">或使用電子郵件（支援 2FA）</span>
+            <span class="text-xs text-inkLight">或使用電子郵件登入</span>
             <div class="flex-1 dashed-divider"></div>
           </div>
 
-          <!-- 切換登入/註冊 -->
-          <div class="grid grid-cols-2 gap-2 mb-4 bg-[#F3ECE0] p-1 rounded-xl border border-[#D4C5B3]">
-            <button id="tab-auth-signin" type="button" class="py-1.5 text-xs font-bold rounded-lg bg-white text-ink shadow-sm">登入帳號</button>
-            <button id="tab-auth-signup" type="button" class="py-1.5 text-xs font-bold rounded-lg text-inkLight">註冊新帳號</button>
+          <div class="grid grid-cols-2 gap-1 mb-4 bg-[#F3ECE0] p-1 rounded-xl border border-[#D4C5B3]">
+            <button id="tab-auth-signin" type="button" class="py-1.5 text-xs font-bold rounded-lg bg-white text-ink shadow-sm">🔑 密碼登入</button>
+            <button id="tab-auth-signup" type="button" class="py-1.5 text-xs font-bold rounded-lg text-inkLight">📝 註冊帳號</button>
           </div>
 
           <form id="email-auth-form" class="space-y-3">
@@ -257,11 +311,11 @@
               <input id="auth-name" type="text" class="sketch-input" placeholder="例如：小美、Ken" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-inkLight mb-1">電子郵件</label>
+              <label class="block text-xs font-bold text-inkLight mb-1">電子郵件 *</label>
               <input id="auth-email" type="email" required class="sketch-input" placeholder="you@example.com" autocomplete="email" />
             </div>
             <div>
-              <label class="block text-xs font-bold text-inkLight mb-1">密碼（至少 6 碼）</label>
+              <label class="block text-xs font-bold text-inkLight mb-1">密碼（至少 6 碼）*</label>
               <input id="auth-password" type="password" required minlength="6" class="sketch-input" placeholder="••••••••" autocomplete="current-password" />
             </div>
 
@@ -274,38 +328,24 @@
 
           <div class="flex items-center justify-between mt-3 text-xs text-inkLight">
             <button id="btn-forgot-pwd" type="button" class="underline hover:text-ink">忘記密碼？</button>
-            <span class="text-[11px]">🔒 支援信箱驗證＋驗證器 2FA</span>
+            <span class="text-[11px]">✉️ 註冊後需完成信箱驗證</span>
           </div>
         </div>
 
-        <!-- 畫面 B：等待電子郵件驗證 -->
+        <!-- 畫面 B：註冊後等待信箱驗證 -->
         <div id="auth-view-verify" class="sketch-card p-5 pt-6 hidden animate-pop text-center">
           <div class="washi-tape bg-[#6B9080]"></div>
           <div class="text-4xl mb-2">✉️</div>
           <h2 class="text-lg font-bold text-ink">請驗證您的電子郵件</h2>
           <p class="text-xs text-inkLight mt-2 leading-relaxed">
             我們已寄送驗證信至 <strong id="verify-email-text" class="text-ink"></strong>。<br />
-            為確保雙重認證安全，請先點擊信中的驗證連結，完成後再點下方按鈕進入手帳。
+            為確保帳號安全，請先點擊信中的驗證連結，完成後再點下方按鈕進入手帳。
           </p>
           <div class="mt-5 space-y-2.5">
             <button id="btn-check-verified" type="button" class="sketch-btn w-full py-2.5 bg-[#6B9080] text-white font-bold text-sm">我已完成信箱驗證，進入手帳</button>
             <button id="btn-resend-verify" type="button" class="sketch-btn w-full py-2 bg-[#FFFDF8] text-ink font-bold text-xs">重新寄送驗證信</button>
             <button id="btn-verify-logout" type="button" class="text-xs text-inkLight underline pt-1">切換其他帳號</button>
           </div>
-        </div>
-
-        <!-- 畫面 C：TOTP 雙重認證碼輸入 (登入二次驗證) -->
-        <div id="auth-view-mfa" class="sketch-card p-5 pt-6 hidden animate-pop text-center">
-          <div class="washi-tape bg-[#5B85AA]"></div>
-          <div class="text-4xl mb-2">🔐</div>
-          <h2 class="text-lg font-bold text-ink">輸入雙重認證碼 (2FA)</h2>
-          <p class="text-xs text-inkLight mt-1">請開啟您的驗證器 App（Google Authenticator / Authy），輸入 6 位數動態驗證碼。</p>
-          <form id="mfa-verify-form" class="mt-4 space-y-3">
-            <input id="mfa-signin-code" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required class="sketch-input text-center text-2xl tracking-[0.4em] font-hand" placeholder="000000" />
-            <div id="mfa-signin-error" class="hidden text-xs text-[#C44536] bg-[#FDECE9] border border-[#E07A5F] rounded-xl p-2"></div>
-            <button type="submit" class="sketch-btn w-full py-2.5 bg-[#5B85AA] text-white font-bold text-sm">驗證並登入</button>
-            <button id="btn-mfa-cancel" type="button" class="text-xs text-inkLight underline">返回登入畫面</button>
-          </form>
         </div>
 
         <!-- 本機離線預覽按鈕 -->
@@ -338,10 +378,11 @@
         </button>
 
         <div class="flex items-center gap-1.5 shrink-0">
-          <!-- PWA 安裝按鈕（僅在瀏覽器觸發 beforeinstallprompt 時顯示） -->
           <button id="btn-pwa-install" type="button" class="hidden sketch-btn px-2 py-1.5 bg-[#E9C46A] text-ink text-[11px] font-bold">安裝</button>
-          <!-- 帳號與 2FA 安全設定 -->
-          <button id="btn-open-account" type="button" class="sketch-btn w-9 h-9 bg-[#FFFDF8] flex items-center justify-center text-base" title="帳號與雙重認證">
+          <button id="btn-header-export-img" type="button" class="sketch-btn h-9 px-2.5 bg-[#FFFDF8] flex items-center justify-center gap-1 text-xs font-bold text-ink" title="生成行程圖片">
+            <span>📸</span><span class="hidden xs:inline">產圖</span>
+          </button>
+          <button id="btn-open-account" type="button" class="sketch-btn w-9 h-9 bg-[#FFFDF8] flex items-center justify-center text-base" title="帳號設定">
             <span id="header-user-avatar">👤</span>
           </button>
         </div>
@@ -391,9 +432,20 @@
             <p id="current-day-title" class="text-sm font-bold text-ink truncate mt-0.5">行程主題</p>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-day-export-img" type="button" class="px-2 py-1.5 rounded-lg border border-[#C49A6C] bg-[#FDF6EB] text-xs font-bold text-kraftDark" title="將行程生成圖片">📸 存圖</button>
             <button id="btn-edit-day" type="button" class="p-1.5 rounded-lg border border-[#D4C5B3] bg-[#FAF6EE] text-xs" title="編輯當天資訊">✏️</button>
             <button id="btn-delete-day" type="button" class="p-1.5 rounded-lg border border-[#D4C5B3] bg-[#FAF6EE] text-xs" title="刪除這一天">🗑️</button>
           </div>
+        </div>
+
+        <!-- 檢視切換：行程清單 / 地圖預覽 -->
+        <div class="grid grid-cols-2 gap-1.5 bg-[#EFE7DA] p-1 rounded-xl border-[1.5px] border-[#CEBDA9]">
+          <button id="btn-view-list" type="button" class="py-1.5 text-xs font-bold rounded-lg bg-[#FFFDF8] text-ink shadow-sm flex items-center justify-center gap-1">
+            <span>📋</span> 行程清單
+          </button>
+          <button id="btn-view-map" type="button" class="py-1.5 text-xs font-bold rounded-lg text-inkLight flex items-center justify-center gap-1">
+            <span>🗺️</span> 地圖預覽與導航
+          </button>
         </div>
 
         <!-- 分類標籤篩選 -->
@@ -405,13 +457,54 @@
           <button data-cat="transit" class="cat-filter-btn px-3 py-1 rounded-full text-xs font-bold border-[1.5px] border-[#5B85AA] bg-[#FFFDF8] text-[#5B85AA] shrink-0">🚃 交通</button>
         </div>
 
-        <div id="drag-hint-bar" class="flex items-center justify-between text-[11px] text-inkLight px-1">
-          <span>⠿ 按住卡片右側把手即可拖曳排序</span>
-          <span id="day-progress-text" class="font-hand">0/0 已完成</span>
+        <!-- ===== 子檢視 A：行程卡片清單 ===== -->
+        <div id="itinerary-list-view" class="space-y-3.5">
+          <div id="drag-hint-bar" class="flex items-center justify-between text-[11px] text-inkLight px-1">
+            <span>⠿ 按住卡片右側把手即可拖曳排序</span>
+            <span id="day-progress-text" class="font-hand">0/0 已完成</span>
+          </div>
+
+          <div id="itinerary-list" class="space-y-3.5"></div>
         </div>
 
-        <!-- 行程卡片列表 (SortableJS 容器) -->
-        <div id="itinerary-list" class="space-y-3.5"></div>
+        <!-- ===== 子檢視 B：Map 行程預覽 & Google Maps 導航 ===== -->
+        <div id="itinerary-map-view" class="hidden space-y-3 animate-pop">
+          <div class="sketch-card p-2.5 pt-3.5">
+            <div class="washi-tape bg-[#5B85AA]"></div>
+            <div class="flex items-center justify-between gap-2 px-1 pb-2 text-xs">
+              <span id="map-status-text" class="font-bold text-inkLight truncate">📍 載入地圖中...</span>
+              <button id="btn-map-fit" type="button" class="shrink-0 text-[11px] font-bold text-[#5B85AA] bg-[#EEF4F9] px-2 py-0.5 rounded-full border border-[#5B85AA]/40">全覽</button>
+            </div>
+
+            <!-- 底圖風格切換（全免 API Key、不擋預覽來源） -->
+            <div class="flex items-center gap-1.5 px-1 pb-2 overflow-x-auto no-scrollbar" id="map-style-bar">
+              <button type="button" data-style="esri" class="map-style-btn shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-[#5C4B3C] bg-[#8C6B4F] text-white">🗺️ 街道圖</button>
+              <button type="button" data-style="gsi" class="map-style-btn shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-[#C9B8A3] bg-[#FFFDF8] text-inkLight">🗾 日本淡色詳圖</button>
+              <button type="button" data-style="sat" class="map-style-btn shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-[#C9B8A3] bg-[#FFFDF8] text-inkLight">🛰️ 衛星圖</button>
+            </div>
+
+            <!-- Leaflet 地圖容器 -->
+            <div id="itinerary-leaflet-map" class="journal-map warm-filter w-full h-[310px] rounded-xl border-[1.5px] border-[#B5A291] overflow-hidden z-10"></div>
+
+            <!-- 整日 Google Maps 路線導航控制列 -->
+            <div class="mt-3 pt-2.5 dashed-divider space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold text-inkLight">導航交通方式：</span>
+                <div class="flex gap-1" id="map-travel-modes">
+                  <button type="button" data-mode="transit" class="travel-mode-btn px-2 py-0.5 rounded-full text-[11px] font-bold border border-[#5C4B3C] bg-[#5B85AA] text-white">🚃 大眾運輸</button>
+                  <button type="button" data-mode="walking" class="travel-mode-btn px-2 py-0.5 rounded-full text-[11px] font-bold border border-[#C9B8A3] bg-[#FFFDF8] text-inkLight">🚶 步行</button>
+                  <button type="button" data-mode="driving" class="travel-mode-btn px-2 py-0.5 rounded-full text-[11px] font-bold border border-[#C9B8A3] bg-[#FFFDF8] text-inkLight">🚗 開車</button>
+                </div>
+              </div>
+              <a id="btn-gmaps-day-route" href="#" target="_blank" rel="noopener" class="sketch-btn w-full py-2.5 bg-[#6B9080] text-white font-bold text-xs flex items-center justify-center gap-1.5">
+                <span>🧭</span> 開啟今日完整路線（Google Maps 導航） ↗
+              </a>
+            </div>
+          </div>
+
+          <!-- 當天站點快速導航列表 -->
+          <div id="map-stops-list" class="space-y-2"></div>
+        </div>
 
         <!-- 新增行程按鈕 -->
         <button id="btn-add-item" type="button" class="sketch-btn w-full py-3 bg-[#FFFDF8] border-dashed text-sm font-bold text-inkLight hover:text-ink flex items-center justify-center gap-1.5">
@@ -421,7 +514,6 @@
 
       <!-- ========= TAB 2: 機酒與交通票券 ========= -->
       <section id="tab-tickets" class="tab-panel hidden space-y-5">
-        <!-- 子區：航班 -->
         <div>
           <div class="flex items-center justify-between mb-2.5">
             <h2 class="font-bold text-base flex items-center gap-1.5"><span>✈️</span> 航班登機證</h2>
@@ -430,7 +522,6 @@
           <div id="flights-list" class="space-y-3.5"></div>
         </div>
 
-        <!-- 子區：住宿 -->
         <div>
           <div class="flex items-center justify-between mb-2.5">
             <h2 class="font-bold text-base flex items-center gap-1.5"><span>🏨</span> 住宿飯店卡片</h2>
@@ -439,7 +530,6 @@
           <div id="hotels-list" class="space-y-3.5"></div>
         </div>
 
-        <!-- 子區：交通票券 -->
         <div>
           <div class="flex items-center justify-between mb-2.5">
             <h2 class="font-bold text-base flex items-center gap-1.5"><span>🎫</span> 交通票券整理</h2>
@@ -451,7 +541,6 @@
 
       <!-- ========= TAB 3: 預算與旅費分帳 ========= -->
       <section id="tab-budget" class="tab-panel hidden space-y-4">
-        <!-- 預算總覽卡片 -->
         <div class="sketch-card p-4 pt-5">
           <div class="washi-tape bg-[#E07A5F]"></div>
           <div class="flex items-start justify-between gap-2">
@@ -468,7 +557,6 @@
             </button>
           </div>
 
-          <!-- 預算進度條 -->
           <div class="mt-3">
             <div class="flex justify-between text-[11px] text-inkLight mb-1">
               <span>預算上限：<strong id="budget-limit-text" class="font-hand text-ink">35,000</strong></span>
@@ -479,7 +567,6 @@
             </div>
           </div>
 
-          <!-- 雙幣別快捷開關列 -->
           <div class="mt-3.5 pt-3 dashed-divider flex items-center justify-between text-xs">
             <div class="flex items-center gap-2">
               <span class="font-bold text-ink">💱 雙幣別換算</span>
@@ -492,7 +579,6 @@
           </div>
         </div>
 
-        <!-- 旅伴分帳結算卡片 -->
         <div class="sketch-card p-4">
           <div class="flex items-center justify-between mb-2.5">
             <h2 class="font-bold text-sm flex items-center gap-1.5"><span>🤝</span> 旅伴結算建議</h2>
@@ -502,7 +588,6 @@
           <div id="settlement-list" class="space-y-2 text-xs"></div>
         </div>
 
-        <!-- 消費明細 -->
         <div>
           <div class="flex items-center justify-between mb-2.5">
             <h2 class="font-bold text-base flex items-center gap-1.5"><span>🧾</span> 旅費記帳明細</h2>
@@ -514,7 +599,6 @@
 
       <!-- ========= TAB 4: 行李打包 & 行前待辦 ========= -->
       <section id="tab-checklist" class="tab-panel hidden space-y-4">
-        <!-- 進度與子切換 -->
         <div class="sketch-card p-4 pt-5">
           <div class="washi-tape bg-[#6B9080]"></div>
           <div class="grid grid-cols-2 gap-2 bg-[#F3ECE0] p-1 rounded-xl border border-[#D4C5B3] mb-3.5">
@@ -530,7 +614,6 @@
             <div id="checklist-progress-bar" class="h-full bg-[#6B9080] striped-bar transition-all duration-300" style="width: 0%"></div>
           </div>
 
-          <!-- 快速新增列 -->
           <form id="checklist-add-form" class="mt-3.5 flex gap-2">
             <select id="checklist-category-select" class="sketch-input !w-28 !py-2 !px-2 text-xs shrink-0">
               <option value="證件財物">🪪 證件</option>
@@ -544,10 +627,8 @@
           </form>
         </div>
 
-        <!-- 清單容器 -->
         <div id="checklist-container" class="space-y-3"></div>
 
-        <!-- 快捷範本與清理 -->
         <div class="flex items-center justify-between pt-1">
           <button id="btn-load-packing-template" type="button" class="text-xs text-kraftDark font-bold underline decoration-dashed">✨ 匯入日本旅遊常用清單</button>
           <button id="btn-clear-done-checklist" type="button" class="text-xs text-inkLight hover:text-[#C44536]">清除已勾選項目</button>
@@ -577,9 +658,9 @@
       </div>
     </nav>
 
-    <!-- ==================== 5. 通用彈窗容器 (Bottom Sheet / Modal) ==================== -->
+    <!-- ==================== 5. 通用彈窗容器 ==================== -->
     <div id="modal-backdrop" class="fixed inset-0 z-50 hidden bg-[#4A3B32]/50 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div id="modal-box" class="w-full max-w-[480px] max-h-[88vh] overflow-y-auto journal-paper border-t-2 sm:border-2 border-[#5C4B3C] rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl animate-pop">
+      <div id="modal-box" class="w-full max-w-[480px] max-h-[90vh] overflow-y-auto journal-paper border-t-2 sm:border-2 border-[#5C4B3C] rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl animate-pop">
         <div class="flex items-center justify-between mb-4 pb-2.5 dashed-divider !border-t-0 !border-b-[1.5px]">
           <h3 id="modal-title" class="font-bold text-base text-ink">標題</h3>
           <button id="modal-close" type="button" class="w-8 h-8 rounded-full bg-[#EFE7DA] border border-[#6D5849] flex items-center justify-center text-sm font-bold">✕</button>
@@ -593,7 +674,7 @@
 
   </div>
 
-  <!-- ==================== JavaScript: Firebase + 狀態管理 + UI ==================== -->
+  <!-- ==================== JavaScript: Firebase + 小日曆 + 地圖預覽 + UI ==================== -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
     import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-analytics.js";
@@ -608,10 +689,7 @@
       updateProfile,
       signOut,
       onAuthStateChanged,
-      reload,
-      multiFactor,
-      TotpMultiFactorGenerator,
-      getMultiFactorResolver
+      reload
     } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-auth.js";
     import {
       initializeFirestore,
@@ -622,7 +700,6 @@
       getDoc,
       setDoc,
       updateDoc,
-      deleteDoc,
       collection,
       query,
       where,
@@ -630,7 +707,7 @@
       arrayUnion
     } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
 
-    // ---------- 1. Firebase 初始化（已填入 chronoflow-2 設定） ----------
+    // ---------- 1. Firebase 初始化（chronoflow-2） ----------
     const firebaseConfig = {
       apiKey: "AIzaSyBaZ3C8h-61HdJeYiGr-SAreLFp9OYFNFI",
       authDomain: "chronoflow-2.firebaseapp.com",
@@ -642,7 +719,7 @@
     };
 
     const app = initializeApp(firebaseConfig);
-    try { getAnalytics(app); } catch (_) { /* 離線或阻擋器環境略過 */ }
+    try { getAnalytics(app); } catch (_) {}
     const auth = getAuth(app);
 
     let db;
@@ -674,7 +751,7 @@
       document.getElementById('btn-pwa-install').classList.add('hidden');
     });
 
-    // ---------- 3. 常數與預設資料 ----------
+    // ---------- 3. 常數、日期工具與日系小日曆元件 ----------
     const CATEGORIES = {
       food:    { label: '美食', icon: '🍜', color: '#E07A5F', bg: '#FDF1ED', tape: '#E07A5F' },
       spot:    { label: '景點', icon: '⛩️', color: '#6B9080', bg: '#EFF5F2', tape: '#6B9080' },
@@ -682,12 +759,431 @@
       transit: { label: '交通', icon: '🚃', color: '#5B85AA', bg: '#EEF4F9', tape: '#5B85AA' }
     };
 
+    const MAP_TILE_STYLES = {
+      esri: {
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 19,
+        warm: true
+      },
+      gsi: {
+        url: 'https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',
+        attribution: '&copy; 國土地理院 (GSI Japan)',
+        maxZoom: 18,
+        warm: true
+      },
+      sat: {
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        attribution: 'Imagery &copy; Esri',
+        maxZoom: 19,
+        warm: false
+      }
+    };
+
+    // ---------- 航班自動搜尋資料庫（台灣出發熱門日韓亞太航線＋航空公司＋機場代碼） ----------
+    const AIRLINE_PREFIXES = {
+      JX: '星宇航空', BR: '長榮航空', CI: '中華航空', IT: '台灣虎航', AE: '華信航空', B7: '立榮航空',
+      JL: '日本航空', NH: '全日空 ANA', MM: '樂桃航空', GK: '捷星日本', HD: 'Air Do', BC: '天馬航空',
+      TR: '酷航', CX: '國泰航空', HX: '香港航空', UO: '香港快運', NX: '澳門航空',
+      KE: '大韓航空', OZ: '韓亞航空', LJ: '真航空', TW: '德威航空', '7C': '濟州航空', BX: '釜山航空',
+      SQ: '新加坡航空', TG: '泰國國際航空', SL: '泰國獅子航空', FD: '泰國亞洲航空', D7: '亞航X', AK: '亞洲航空',
+      VJ: '越捷航空', VN: '越南航空', PR: '菲律賓航空', '5J': '宿霧太平洋', MH: '馬來西亞航空',
+      UA: '聯合航空', DL: '達美航空', AA: '美國航空', AC: '加拿大航空', EK: '阿聯酋航空', KL: '荷蘭皇家航空', AF: '法國航空'
+    };
+
+    const AIRPORT_DIRECTORY = {
+      TPE: { name: '桃園', city: '台北桃園' }, TSA: { name: '松山', city: '台北松山' },
+      RMQ: { name: '台中', city: '台中清泉崗' }, KHH: { name: '高雄', city: '高雄小港' },
+      NRT: { name: '成田', city: '東京成田' }, HND: { name: '羽田', city: '東京羽田' },
+      KIX: { name: '關西', city: '大阪關西' }, CTS: { name: '新千歲', city: '北海道札幌' },
+      FUK: { name: '福岡', city: '九州福岡' }, OKA: { name: '那霸', city: '沖繩那霸' },
+      NGO: { name: '中部', city: '名古屋' }, SDJ: { name: '仙台', city: '東北仙台' },
+      KMJ: { name: '熊本', city: '九州熊本' }, KOJ: { name: '鹿兒島', city: '鹿兒島' },
+      TAK: { name: '高松', city: '四國高松' }, HIJ: { name: '廣島', city: '廣島' },
+      ICN: { name: '仁川', city: '韓國首爾仁川' }, GMP: { name: '金浦', city: '韓國首爾金浦' },
+      PUS: { name: '金海', city: '韓國釜山' }, CJU: { name: '濟州', city: '韓國濟州' },
+      HKG: { name: '香港', city: '香港' }, MFM: { name: '澳門', city: '澳門' },
+      BKK: { name: '蘇凡納布', city: '泰國曼谷' }, DMK: { name: '廊曼', city: '泰國曼谷' },
+      SIN: { name: '樟宜', city: '新加坡' }, KUL: { name: '吉隆坡', city: '馬來西亞' },
+      DAD: { name: '峴港', city: '越南峴港' }, SGN: { name: '胡志明', city: '越南胡志明' },
+      SFO: { name: '舊金山', city: '美國舊金山' }, LAX: { name: '洛杉磯', city: '美國洛杉磯' }
+    };
+
+    // 常見直飛參考班表（實際起降時間可能隨冬／夏季班表微調）
+    const FLIGHT_SCHEDULES = [
+      // 東京成田 NRT
+      { no: 'JX800', returnNo: 'JX801', airline: '星宇航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'NRT', toDetail: '成田 T2', dep: '08:30', arr: '12:45', kw: '東京 成田 星宇' },
+      { no: 'JX801', returnNo: 'JX800', airline: '星宇航空', tag: '回程', from: 'NRT', fromDetail: '成田 T2', to: 'TPE', toDetail: '桃園 T1', dep: '13:55', arr: '16:45', kw: '東京 成田 星宇' },
+      { no: 'JX802', returnNo: 'JX803', airline: '星宇航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'NRT', toDetail: '成田 T2', dep: '10:10', arr: '14:20', kw: '東京 成田 星宇' },
+      { no: 'JX803', returnNo: 'JX802', airline: '星宇航空', tag: '回程', from: 'NRT', fromDetail: '成田 T2', to: 'TPE', toDetail: '桃園 T1', dep: '15:35', arr: '18:25', kw: '東京 成田 星宇' },
+      { no: 'JX804', returnNo: 'JX805', airline: '星宇航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'NRT', toDetail: '成田 T2', dep: '15:00', arr: '19:15', kw: '東京 成田 星宇' },
+      { no: 'JX805', returnNo: 'JX804', airline: '星宇航空', tag: '回程', from: 'NRT', fromDetail: '成田 T2', to: 'TPE', toDetail: '桃園 T1', dep: '20:25', arr: '23:10', kw: '東京 成田 星宇' },
+      { no: 'BR198', returnNo: 'BR197', airline: '長榮航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'NRT', toDetail: '成田 T1', dep: '08:50', arr: '13:15', kw: '東京 成田 長榮' },
+      { no: 'BR197', returnNo: 'BR198', airline: '長榮航空', tag: '回程', from: 'NRT', fromDetail: '成田 T1', to: 'TPE', toDetail: '桃園 T2', dep: '14:15', arr: '17:00', kw: '東京 成田 長榮' },
+      { no: 'BR196', returnNo: 'BR195', airline: '長榮航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'NRT', toDetail: '成田 T1', dep: '15:20', arr: '19:40', kw: '東京 成田 長榮' },
+      { no: 'BR195', returnNo: 'BR196', airline: '長榮航空', tag: '回程', from: 'NRT', fromDetail: '成田 T1', to: 'TPE', toDetail: '桃園 T2', dep: '20:40', arr: '23:25', kw: '東京 成田 長榮' },
+      { no: 'BR184', returnNo: 'BR183', airline: '長榮航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'NRT', toDetail: '成田 T1', dep: '07:55', arr: '12:20', kw: '東京 成田 長榮' },
+      { no: 'BR183', returnNo: 'BR184', airline: '長榮航空', tag: '回程', from: 'NRT', fromDetail: '成田 T1', to: 'TPE', toDetail: '桃園 T2', dep: '13:25', arr: '16:05', kw: '東京 成田 長榮' },
+      { no: 'CI100', returnNo: 'CI101', airline: '中華航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'NRT', toDetail: '成田 T2', dep: '09:30', arr: '13:30', kw: '東京 成田 華航' },
+      { no: 'CI101', returnNo: 'CI100', airline: '中華航空', tag: '回程', from: 'NRT', fromDetail: '成田 T2', to: 'TPE', toDetail: '桃園 T2', dep: '14:35', arr: '17:40', kw: '東京 成田 華航' },
+      { no: 'CI104', returnNo: 'CI105', airline: '中華航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'NRT', toDetail: '成田 T2', dep: '12:35', arr: '16:35', kw: '東京 成田 華航' },
+      { no: 'CI105', returnNo: 'CI104', airline: '中華航空', tag: '回程', from: 'NRT', fromDetail: '成田 T2', to: 'TPE', toDetail: '桃園 T2', dep: '17:45', arr: '20:55', kw: '東京 成田 華航' },
+      { no: 'CI108', returnNo: 'CI109', airline: '中華航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'NRT', toDetail: '成田 T2', dep: '14:40', arr: '18:55', kw: '東京 成田 華航' },
+      { no: 'CI109', returnNo: 'CI108', airline: '中華航空', tag: '回程', from: 'NRT', fromDetail: '成田 T2', to: 'TPE', toDetail: '桃園 T2', dep: '19:55', arr: '22:55', kw: '東京 成田 華航' },
+      { no: 'CI102', returnNo: 'CI103', airline: '中華航空', tag: '去程', from: 'KHH', fromDetail: '高雄小港', to: 'NRT', toDetail: '成田 T2', dep: '08:00', arr: '12:25', kw: '高雄 東京 成田 華航' },
+      { no: 'CI103', returnNo: 'CI102', airline: '中華航空', tag: '回程', from: 'NRT', fromDetail: '成田 T2', to: 'KHH', toDetail: '高雄小港', dep: '13:25', arr: '16:50', kw: '高雄 東京 成田 華航' },
+      { no: 'IT200', returnNo: 'IT201', airline: '台灣虎航', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'NRT', toDetail: '成田 T2', dep: '06:35', arr: '10:45', kw: '東京 成田 虎航' },
+      { no: 'IT201', returnNo: 'IT200', airline: '台灣虎航', tag: '回程', from: 'NRT', fromDetail: '成田 T2', to: 'TPE', toDetail: '桃園 T1', dep: '11:55', arr: '15:10', kw: '東京 成田 虎航' },
+      { no: 'IT202', returnNo: 'IT203', airline: '台灣虎航', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'NRT', toDetail: '成田 T2', dep: '13:30', arr: '17:45', kw: '東京 成田 虎航' },
+      { no: 'IT203', returnNo: 'IT202', airline: '台灣虎航', tag: '回程', from: 'NRT', fromDetail: '成田 T2', to: 'TPE', toDetail: '桃園 T1', dep: '18:45', arr: '22:00', kw: '東京 成田 虎航' },
+      { no: 'IT280', returnNo: 'IT281', airline: '台灣虎航', tag: '去程', from: 'KHH', fromDetail: '高雄小港', to: 'NRT', toDetail: '成田 T2', dep: '08:00', arr: '12:30', kw: '高雄 東京 成田 虎航' },
+      { no: 'IT281', returnNo: 'IT280', airline: '台灣虎航', tag: '回程', from: 'NRT', fromDetail: '成田 T2', to: 'KHH', toDetail: '高雄小港', dep: '13:30', arr: '16:55', kw: '高雄 東京 成田 虎航' },
+      { no: 'TR898', returnNo: 'TR899', airline: '酷航', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'NRT', toDetail: '成田 T1', dep: '06:40', arr: '10:45', kw: '東京 成田 酷航' },
+      { no: 'TR899', returnNo: 'TR898', airline: '酷航', tag: '回程', from: 'NRT', fromDetail: '成田 T1', to: 'TPE', toDetail: '桃園 T1', dep: '11:45', arr: '14:55', kw: '東京 成田 酷航' },
+      { no: 'MM622', returnNo: 'MM625', airline: '樂桃航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'NRT', toDetail: '成田 T1', dep: '10:55', arr: '15:05', kw: '東京 成田 樂桃' },
+      { no: 'MM625', returnNo: 'MM622', airline: '樂桃航空', tag: '回程', from: 'NRT', fromDetail: '成田 T1', to: 'TPE', toDetail: '桃園 T1', dep: '16:55', arr: '20:10', kw: '東京 成田 樂桃' },
+      { no: 'MM620', returnNo: 'MM627', airline: '樂桃航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'NRT', toDetail: '成田 T1', dep: '02:25', arr: '06:30', kw: '東京 成田 樂桃 紅眼' },
+      { no: 'MM627', returnNo: 'MM620', airline: '樂桃航空', tag: '回程', from: 'NRT', fromDetail: '成田 T1', to: 'TPE', toDetail: '桃園 T1', dep: '22:15', arr: '01:30', kw: '東京 成田 樂桃 紅眼' },
+      { no: 'GK12', returnNo: 'GK11', airline: '捷星日本', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'NRT', toDetail: '成田 T3', dep: '02:40', arr: '06:50', kw: '東京 成田 捷星 紅眼' },
+      { no: 'GK11', returnNo: 'GK12', airline: '捷星日本', tag: '回程', from: 'NRT', fromDetail: '成田 T3', to: 'TPE', toDetail: '桃園 T1', dep: '22:25', arr: '01:40', kw: '東京 成田 捷星' },
+      { no: 'JL802', returnNo: 'JL809', airline: '日本航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'NRT', toDetail: '成田 T2', dep: '10:00', arr: '14:00', kw: '東京 成田 日航' },
+      { no: 'JL809', returnNo: 'JL802', airline: '日本航空', tag: '回程', from: 'NRT', fromDetail: '成田 T2', to: 'TPE', toDetail: '桃園 T2', dep: '18:00', arr: '21:15', kw: '東京 成田 日航' },
+      { no: 'CX450', returnNo: 'CX451', airline: '國泰航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'NRT', toDetail: '成田 T2', dep: '13:00', arr: '17:05', kw: '東京 成田 國泰' },
+      { no: 'CX451', returnNo: 'CX450', airline: '國泰航空', tag: '回程', from: 'NRT', fromDetail: '成田 T2', to: 'TPE', toDetail: '桃園 T1', dep: '15:30', arr: '18:45', kw: '東京 成田 國泰' },
+
+      // 東京羽田 HND
+      { no: 'BR192', returnNo: 'BR191', airline: '長榮航空', tag: '去程', from: 'TSA', fromDetail: '松山', to: 'HND', toDetail: '羽田 T3', dep: '07:30', arr: '11:15', kw: '東京 羽田 松山 長榮' },
+      { no: 'BR191', returnNo: 'BR192', airline: '長榮航空', tag: '回程', from: 'HND', fromDetail: '羽田 T3', to: 'TSA', toDetail: '松山', dep: '12:15', arr: '15:05', kw: '東京 羽田 松山 長榮' },
+      { no: 'BR190', returnNo: 'BR189', airline: '長榮航空', tag: '去程', from: 'TSA', fromDetail: '松山', to: 'HND', toDetail: '羽田 T3', dep: '16:00', arr: '19:50', kw: '東京 羽田 松山 長榮' },
+      { no: 'BR189', returnNo: 'BR190', airline: '長榮航空', tag: '回程', from: 'HND', fromDetail: '羽田 T3', to: 'TSA', toDetail: '松山', dep: '10:50', arr: '13:30', kw: '東京 羽田 松山 長榮' },
+      { no: 'CI220', returnNo: 'CI221', airline: '中華航空', tag: '去程', from: 'TSA', fromDetail: '松山', to: 'HND', toDetail: '羽田 T3', dep: '09:00', arr: '12:50', kw: '東京 羽田 松山 華航' },
+      { no: 'CI221', returnNo: 'CI220', airline: '中華航空', tag: '回程', from: 'HND', fromDetail: '羽田 T3', to: 'TSA', toDetail: '松山', dep: '14:15', arr: '17:15', kw: '東京 羽田 松山 華航' },
+      { no: 'JL096', returnNo: 'JL097', airline: '日本航空', tag: '去程', from: 'TSA', fromDetail: '松山', to: 'HND', toDetail: '羽田 T3', dep: '09:10', arr: '13:00', kw: '東京 羽田 松山 日航' },
+      { no: 'JL097', returnNo: 'JL096', airline: '日本航空', tag: '回程', from: 'HND', fromDetail: '羽田 T3', to: 'TSA', toDetail: '松山', dep: '08:50', arr: '11:35', kw: '東京 羽田 松山 日航' },
+      { no: 'NH852', returnNo: 'NH851', airline: '全日空 ANA', tag: '去程', from: 'TSA', fromDetail: '松山', to: 'HND', toDetail: '羽田 T3', dep: '13:30', arr: '17:30', kw: '東京 羽田 松山 全日空' },
+      { no: 'NH851', returnNo: 'NH852', airline: '全日空 ANA', tag: '回程', from: 'HND', fromDetail: '羽田 T3', to: 'TSA', toDetail: '松山', dep: '09:20', arr: '12:15', kw: '東京 羽田 松山 全日空' },
+      { no: 'IT216', returnNo: 'IT217', airline: '台灣虎航', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'HND', toDetail: '羽田 T3', dep: '00:10', arr: '04:00', kw: '東京 羽田 虎航 紅眼' },
+      { no: 'IT217', returnNo: 'IT216', airline: '台灣虎航', tag: '回程', from: 'HND', fromDetail: '羽田 T3', to: 'TPE', toDetail: '桃園 T1', dep: '05:00', arr: '07:55', kw: '東京 羽田 虎航 紅眼' },
+      { no: 'MM860', returnNo: 'MM859', airline: '樂桃航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'HND', toDetail: '羽田 T3', dep: '20:55', arr: '00:55', kw: '東京 羽田 樂桃 紅眼' },
+      { no: 'MM859', returnNo: 'MM860', airline: '樂桃航空', tag: '回程', from: 'HND', fromDetail: '羽田 T3', to: 'TPE', toDetail: '桃園 T1', dep: '05:55', arr: '08:55', kw: '東京 羽田 樂桃' },
+
+      // 大阪關西 KIX
+      { no: 'JX820', returnNo: 'JX821', airline: '星宇航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'KIX', toDetail: '關西 T1', dep: '08:30', arr: '12:00', kw: '大阪 京都 關西 星宇' },
+      { no: 'JX821', returnNo: 'JX820', airline: '星宇航空', tag: '回程', from: 'KIX', fromDetail: '關西 T1', to: 'TPE', toDetail: '桃園 T1', dep: '13:10', arr: '15:15', kw: '大阪 京都 關西 星宇' },
+      { no: 'JX822', returnNo: 'JX823', airline: '星宇航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'KIX', toDetail: '關西 T1', dep: '10:15', arr: '13:50', kw: '大阪 京都 關西 星宇' },
+      { no: 'JX823', returnNo: 'JX822', airline: '星宇航空', tag: '回程', from: 'KIX', fromDetail: '關西 T1', to: 'TPE', toDetail: '桃園 T1', dep: '15:00', arr: '17:10', kw: '大阪 京都 關西 星宇' },
+      { no: 'BR132', returnNo: 'BR131', airline: '長榮航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'KIX', toDetail: '關西 T1', dep: '08:30', arr: '12:10', kw: '大阪 京都 關西 長榮' },
+      { no: 'BR131', returnNo: 'BR132', airline: '長榮航空', tag: '回程', from: 'KIX', fromDetail: '關西 T1', to: 'TPE', toDetail: '桃園 T2', dep: '13:10', arr: '15:05', kw: '大阪 京都 關西 長榮' },
+      { no: 'BR130', returnNo: 'BR129', airline: '長榮航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'KIX', toDetail: '關西 T1', dep: '13:35', arr: '17:15', kw: '大阪 京都 關西 長榮' },
+      { no: 'BR129', returnNo: 'BR130', airline: '長榮航空', tag: '回程', from: 'KIX', fromDetail: '關西 T1', to: 'TPE', toDetail: '桃園 T2', dep: '18:30', arr: '20:30', kw: '大阪 京都 關西 長榮' },
+      { no: 'BR178', returnNo: 'BR177', airline: '長榮航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'KIX', toDetail: '關西 T1', dep: '06:30', arr: '10:10', kw: '大阪 京都 關西 長榮' },
+      { no: 'BR177', returnNo: 'BR178', airline: '長榮航空', tag: '回程', from: 'KIX', fromDetail: '關西 T1', to: 'TPE', toDetail: '桃園 T2', dep: '11:10', arr: '13:05', kw: '大阪 京都 關西 長榮' },
+      { no: 'CI156', returnNo: 'CI157', airline: '中華航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'KIX', toDetail: '關西 T1', dep: '08:10', arr: '11:40', kw: '大阪 京都 關西 華航' },
+      { no: 'CI157', returnNo: 'CI156', airline: '中華航空', tag: '回程', from: 'KIX', fromDetail: '關西 T1', to: 'TPE', toDetail: '桃園 T2', dep: '12:50', arr: '14:55', kw: '大阪 京都 關西 華航' },
+      { no: 'CI172', returnNo: 'CI173', airline: '中華航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'KIX', toDetail: '關西 T1', dep: '14:20', arr: '17:50', kw: '大阪 京都 關西 華航' },
+      { no: 'CI173', returnNo: 'CI172', airline: '中華航空', tag: '回程', from: 'KIX', fromDetail: '關西 T1', to: 'TPE', toDetail: '桃園 T2', dep: '19:00', arr: '21:00', kw: '大阪 京都 關西 華航' },
+      { no: 'IT210', returnNo: 'IT211', airline: '台灣虎航', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'KIX', toDetail: '關西 T1', dep: '06:40', arr: '10:05', kw: '大阪 京都 關西 虎航' },
+      { no: 'IT211', returnNo: 'IT210', airline: '台灣虎航', tag: '回程', from: 'KIX', fromDetail: '關西 T1', to: 'TPE', toDetail: '桃園 T1', dep: '11:15', arr: '13:30', kw: '大阪 京都 關西 虎航' },
+      { no: 'IT212', returnNo: 'IT213', airline: '台灣虎航', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'KIX', toDetail: '關西 T1', dep: '14:40', arr: '18:10', kw: '大阪 京都 關西 虎航' },
+      { no: 'IT213', returnNo: 'IT212', airline: '台灣虎航', tag: '回程', from: 'KIX', fromDetail: '關西 T1', to: 'TPE', toDetail: '桃園 T1', dep: '19:10', arr: '21:30', kw: '大阪 京都 關西 虎航' },
+      { no: 'MM024', returnNo: 'MM027', airline: '樂桃航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'KIX', toDetail: '關西 T2', dep: '10:35', arr: '14:15', kw: '大阪 京都 關西 樂桃' },
+      { no: 'MM027', returnNo: 'MM024', airline: '樂桃航空', tag: '回程', from: 'KIX', fromDetail: '關西 T2', to: 'TPE', toDetail: '桃園 T1', dep: '16:05', arr: '18:25', kw: '大阪 京都 關西 樂桃' },
+
+      // 北海道新千歲 CTS
+      { no: 'JX850', returnNo: 'JX851', airline: '星宇航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'CTS', toDetail: '新千歲國際', dep: '09:25', arr: '14:05', kw: '北海道 札幌 新千歲 星宇' },
+      { no: 'JX851', returnNo: 'JX850', airline: '星宇航空', tag: '回程', from: 'CTS', fromDetail: '新千歲國際', to: 'TPE', toDetail: '桃園 T1', dep: '15:20', arr: '19:05', kw: '北海道 札幌 新千歲 星宇' },
+      { no: 'BR116', returnNo: 'BR115', airline: '長榮航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'CTS', toDetail: '新千歲國際', dep: '09:30', arr: '14:05', kw: '北海道 札幌 新千歲 長榮' },
+      { no: 'BR115', returnNo: 'BR116', airline: '長榮航空', tag: '回程', from: 'CTS', fromDetail: '新千歲國際', to: 'TPE', toDetail: '桃園 T2', dep: '15:20', arr: '19:10', kw: '北海道 札幌 新千歲 長榮' },
+      { no: 'CI130', returnNo: 'CI131', airline: '中華航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'CTS', toDetail: '新千歲國際', dep: '08:35', arr: '13:15', kw: '北海道 札幌 新千歲 華航' },
+      { no: 'CI131', returnNo: 'CI130', airline: '中華航空', tag: '回程', from: 'CTS', fromDetail: '新千歲國際', to: 'TPE', toDetail: '桃園 T2', dep: '14:40', arr: '18:15', kw: '北海道 札幌 新千歲 華航' },
+      { no: 'TR892', returnNo: 'TR893', airline: '酷航', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'CTS', toDetail: '新千歲國際', dep: '12:15', arr: '17:10', kw: '北海道 札幌 新千歲 酷航' },
+      { no: 'TR893', returnNo: 'TR892', airline: '酷航', tag: '回程', from: 'CTS', fromDetail: '新千歲國際', to: 'TPE', toDetail: '桃園 T1', dep: '18:10', arr: '21:40', kw: '北海道 札幌 新千歲 酷航' },
+      { no: 'IT234', returnNo: 'IT235', airline: '台灣虎航', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'CTS', toDetail: '新千歲國際', dep: '06:20', arr: '11:05', kw: '北海道 札幌 新千歲 虎航' },
+      { no: 'IT235', returnNo: 'IT234', airline: '台灣虎航', tag: '回程', from: 'CTS', fromDetail: '新千歲國際', to: 'TPE', toDetail: '桃園 T1', dep: '12:05', arr: '15:55', kw: '北海道 札幌 新千歲 虎航' },
+
+      // 福岡 FUK
+      { no: 'JX840', returnNo: 'JX841', airline: '星宇航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'FUK', toDetail: '福岡國際', dep: '14:45', arr: '18:00', kw: '九州 福岡 星宇' },
+      { no: 'JX841', returnNo: 'JX840', airline: '星宇航空', tag: '回程', from: 'FUK', fromDetail: '福岡國際', to: 'TPE', toDetail: '桃園 T1', dep: '19:10', arr: '20:50', kw: '九州 福岡 星宇' },
+      { no: 'BR106', returnNo: 'BR105', airline: '長榮航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'FUK', toDetail: '福岡國際', dep: '08:10', arr: '11:15', kw: '九州 福岡 長榮' },
+      { no: 'BR105', returnNo: 'BR106', airline: '長榮航空', tag: '回程', from: 'FUK', fromDetail: '福岡國際', to: 'TPE', toDetail: '桃園 T2', dep: '12:15', arr: '13:50', kw: '九州 福岡 長榮' },
+      { no: 'CI110', returnNo: 'CI111', airline: '中華航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'FUK', toDetail: '福岡國際', dep: '06:50', arr: '10:00', kw: '九州 福岡 華航' },
+      { no: 'CI111', returnNo: 'CI110', airline: '中華航空', tag: '回程', from: 'FUK', fromDetail: '福岡國際', to: 'TPE', toDetail: '桃園 T2', dep: '11:00', arr: '12:40', kw: '九州 福岡 華航' },
+      { no: 'IT240', returnNo: 'IT241', airline: '台灣虎航', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'FUK', toDetail: '福岡國際', dep: '06:45', arr: '10:00', kw: '九州 福岡 虎航' },
+      { no: 'IT241', returnNo: 'IT240', airline: '台灣虎航', tag: '回程', from: 'FUK', fromDetail: '福岡國際', to: 'TPE', toDetail: '桃園 T1', dep: '10:55', arr: '12:35', kw: '九州 福岡 虎航' },
+
+      // 沖繩那霸 OKA
+      { no: 'JX870', returnNo: 'JX871', airline: '星宇航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'OKA', toDetail: '那霸國際', dep: '12:00', arr: '14:35', kw: '沖繩 那霸 星宇' },
+      { no: 'JX871', returnNo: 'JX870', airline: '星宇航空', tag: '回程', from: 'OKA', fromDetail: '那霸國際', to: 'TPE', toDetail: '桃園 T1', dep: '15:35', arr: '16:15', kw: '沖繩 那霸 星宇' },
+      { no: 'BR112', returnNo: 'BR113', airline: '長榮航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'OKA', toDetail: '那霸國際', dep: '06:45', arr: '09:15', kw: '沖繩 那霸 長榮' },
+      { no: 'BR113', returnNo: 'BR112', airline: '長榮航空', tag: '回程', from: 'OKA', fromDetail: '那霸國際', to: 'TPE', toDetail: '桃園 T2', dep: '10:15', arr: '10:55', kw: '沖繩 那霸 長榮' },
+      { no: 'CI120', returnNo: 'CI121', airline: '中華航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'OKA', toDetail: '那霸國際', dep: '08:10', arr: '10:45', kw: '沖繩 那霸 華航' },
+      { no: 'CI121', returnNo: 'CI120', airline: '中華航空', tag: '回程', from: 'OKA', fromDetail: '那霸國際', to: 'TPE', toDetail: '桃園 T2', dep: '11:55', arr: '12:30', kw: '沖繩 那霸 華航' },
+      { no: 'IT230', returnNo: 'IT231', airline: '台灣虎航', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'OKA', toDetail: '那霸國際', dep: '06:50', arr: '09:20', kw: '沖繩 那霸 虎航' },
+      { no: 'IT231', returnNo: 'IT230', airline: '台灣虎航', tag: '回程', from: 'OKA', fromDetail: '那霸國際', to: 'TPE', toDetail: '桃園 T1', dep: '10:10', arr: '10:40', kw: '沖繩 那霸 虎航' },
+      { no: 'MM924', returnNo: 'MM925', airline: '樂桃航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'OKA', toDetail: '那霸國際', dep: '09:35', arr: '12:10', kw: '沖繩 那霸 樂桃' },
+      { no: 'MM925', returnNo: 'MM924', airline: '樂桃航空', tag: '回程', from: 'OKA', fromDetail: '那霸國際', to: 'TPE', toDetail: '桃園 T1', dep: '13:15', arr: '13:50', kw: '沖繩 那霸 樂桃' },
+
+      // 名古屋 NGO / 仙台 SDJ / 熊本 KMJ / 首爾 ICN
+      { no: 'JX838', returnNo: 'JX839', airline: '星宇航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'NGO', toDetail: '中部 T1', dep: '14:40', arr: '18:15', kw: '名古屋 星宇' },
+      { no: 'JX839', returnNo: 'JX838', airline: '星宇航空', tag: '回程', from: 'NGO', fromDetail: '中部 T1', to: 'TPE', toDetail: '桃園 T1', dep: '19:15', arr: '21:55', kw: '名古屋 星宇' },
+      { no: 'JX862', returnNo: 'JX863', airline: '星宇航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'SDJ', toDetail: '仙台機場', dep: '11:40', arr: '16:00', kw: '東北 仙台 星宇' },
+      { no: 'JX863', returnNo: 'JX862', airline: '星宇航空', tag: '回程', from: 'SDJ', fromDetail: '仙台機場', to: 'TPE', toDetail: '桃園 T1', dep: '17:15', arr: '20:35', kw: '東北 仙台 星宇' },
+      { no: 'JX846', returnNo: 'JX847', airline: '星宇航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'KMJ', toDetail: '阿蘇熊本', dep: '07:45', arr: '11:00', kw: '九州 熊本 星宇' },
+      { no: 'JX847', returnNo: 'JX846', airline: '星宇航空', tag: '回程', from: 'KMJ', fromDetail: '阿蘇熊本', to: 'TPE', toDetail: '桃園 T1', dep: '12:00', arr: '13:35', kw: '九州 熊本 星宇' },
+      { no: 'CI154', returnNo: 'CI155', airline: '中華航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'NGO', toDetail: '中部 T1', dep: '07:30', arr: '11:05', kw: '名古屋 華航' },
+      { no: 'CI155', returnNo: 'CI154', airline: '中華航空', tag: '回程', from: 'NGO', fromDetail: '中部 T1', to: 'TPE', toDetail: '桃園 T2', dep: '12:05', arr: '14:35', kw: '名古屋 華航' },
+      { no: 'BR160', returnNo: 'BR159', airline: '長榮航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'ICN', toDetail: '仁川 T1', dep: '15:15', arr: '18:45', kw: '韓國 首爾 仁川 長榮' },
+      { no: 'BR159', returnNo: 'BR160', airline: '長榮航空', tag: '回程', from: 'ICN', fromDetail: '仁川 T1', to: 'TPE', toDetail: '桃園 T2', dep: '19:45', arr: '21:25', kw: '韓國 首爾 仁川 長榮' },
+      { no: 'CI160', returnNo: 'CI161', airline: '中華航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T2', to: 'ICN', toDetail: '仁川 T2', dep: '07:45', arr: '11:15', kw: '韓國 首爾 仁川 華航' },
+      { no: 'CI161', returnNo: 'CI160', airline: '中華航空', tag: '回程', from: 'ICN', fromDetail: '仁川 T2', to: 'TPE', toDetail: '桃園 T2', dep: '12:35', arr: '14:25', kw: '韓國 首爾 仁川 華航' },
+      { no: 'KE186', returnNo: 'KE185', airline: '大韓航空', tag: '去程', from: 'TPE', fromDetail: '桃園 T1', to: 'ICN', toDetail: '仁川 T2', dep: '13:25', arr: '17:00', kw: '韓國 首爾 仁川 大韓' },
+      { no: 'KE185', returnNo: 'KE186', airline: '大韓航空', tag: '回程', from: 'ICN', fromDetail: '仁川 T2', to: 'TPE', toDetail: '桃園 T1', dep: '10:35', arr: '12:15', kw: '韓國 首爾 仁川 大韓' }
+    ];
+
+    function normalizeFlightNo(raw) {
+      return String(raw || '').toUpperCase().replace(/[\s\-]/g, '');
+    }
+
+    function searchFlightDirectory(rawQuery) {
+      const q = String(rawQuery || '').trim();
+      if (!q) return [];
+      const upper = normalizeFlightNo(q);
+      const lower = q.toLowerCase();
+      return FLIGHT_SCHEDULES.filter((f) => {
+        if (f.no.includes(upper)) return true;
+        const hay = `${f.airline} ${f.from} ${f.to} ${f.fromDetail} ${f.toDetail} ${f.kw}`.toLowerCase();
+        return hay.includes(lower);
+      }).slice(0, 8);
+    }
+
+    function detectAirlineByFlightNo(rawNo) {
+      const norm = normalizeFlightNo(rawNo);
+      const prefix = norm.slice(0, 2);
+      return AIRLINE_PREFIXES[prefix] || '';
+    }
+
+    function getFlightLiveStatusUrl(flightNo, dateStr = '') {
+      const norm = normalizeFlightNo(flightNo);
+      const q = [norm, dateStr, 'flight status'].filter(Boolean).join(' ');
+      return `https://www.google.com/search?q=${encodeURIComponent(q)}`;
+    }
+
+    const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+    const pad2 = (n) => String(n).padStart(2, '0');
+
+    function toIsoDate(d) {
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    }
+
+    function parseIsoDate(iso) {
+      if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+      const [y, m, d] = iso.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function addDaysIso(iso, offset) {
+      const dt = parseIsoDate(iso);
+      if (!dt) return '';
+      dt.setDate(dt.getDate() + offset);
+      return toIsoDate(dt);
+    }
+
+    function diffDaysInclusive(startIso, endIso) {
+      const s = parseIsoDate(startIso);
+      const e = parseIsoDate(endIso);
+      if (!s || !e) return 1;
+      const ms = e.getTime() - s.getTime();
+      return Math.max(1, Math.round(ms / 86400000) + 1);
+    }
+
+    function formatIsoSlash(iso) {
+      return iso ? iso.replace(/-/g, '/') : '';
+    }
+
+    function formatDayWithWeekday(iso) {
+      const dt = parseIsoDate(iso);
+      if (!dt) return '';
+      return `${pad2(dt.getMonth() + 1)}/${pad2(dt.getDate())} (${WEEKDAYS[dt.getDay()]})`;
+    }
+
+    function formatDateRangeText(startIso, endIso) {
+      if (!startIso) return '';
+      if (!endIso || startIso === endIso) return formatIsoSlash(startIso);
+      const [sy, sm, sd] = startIso.split('-');
+      const [ey, em, ed] = endIso.split('-');
+      return sy === ey
+        ? `${sy}/${sm}/${sd} - ${em}/${ed}`
+        : `${sy}/${sm}/${sd} - ${ey}/${em}/${ed}`;
+    }
+
+    function tryParseRangeText(text) {
+      if (!text) return { start: '', end: '' };
+      const fullMatch = text.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})\s*[-~至]\s*(?:(\d{4})[\/\-])?(\d{1,2})[\/\-](\d{1,2})/);
+      if (fullMatch) {
+        const sy = fullMatch[1], sm = pad2(fullMatch[2]), sd = pad2(fullMatch[3]);
+        const ey = fullMatch[4] || sy, em = pad2(fullMatch[5]), ed = pad2(fullMatch[6]);
+        return { start: `${sy}-${sm}-${sd}`, end: `${ey}-${em}-${ed}` };
+      }
+      const singleMatch = text.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+      if (singleMatch) {
+        const iso = `${singleMatch[1]}-${pad2(singleMatch[2])}-${pad2(singleMatch[3])}`;
+        return { start: iso, end: '' };
+      }
+      return { start: '', end: '' };
+    }
+
+    /**
+     * 掛載日系手繪風小日曆選擇器
+     */
+    function mountMiniCalendar(container, options = {}) {
+      const mode = options.mode || 'single';
+      let startIso = options.start || '';
+      let endIso = options.end || '';
+      const todayIso = toIsoDate(new Date());
+      const initDate = parseIsoDate(startIso) || new Date();
+      let viewYear = initDate.getFullYear();
+      let viewMonth = initDate.getMonth();
+
+      function emit() {
+        const daysCount = (startIso && endIso) ? diffDaysInclusive(startIso, endIso) : (startIso ? 1 : 0);
+        options.onChange?.({ start: startIso, end: endIso, daysCount });
+      }
+
+      function render() {
+        const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+        const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+        const cells = [];
+
+        for (let i = 0; i < firstDay; i++) {
+          cells.push('<div></div>');
+        }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const iso = `${viewYear}-${pad2(viewMonth + 1)}-${pad2(d)}`;
+          const isStart = iso === startIso;
+          const isEnd = mode === 'range' && iso === endIso;
+          const inRange = mode === 'range' && startIso && endIso && iso > startIso && iso < endIso;
+          const isToday = iso === todayIso;
+          const dow = (firstDay + d - 1) % 7;
+
+          let cls = 'mini-cal-cell font-bold ';
+          if (isStart || isEnd) {
+            cls += 'bg-[#8C6B4F] text-white border border-[#4A3B32] shadow-[1px_1px_0_#D8C8B4]';
+          } else if (inRange) {
+            cls += 'bg-[#EFE2CE] text-ink';
+          } else {
+            cls += 'hover:bg-[#F5EDE0] ';
+            cls += dow === 0 ? 'text-[#E07A5F]' : (dow === 6 ? 'text-[#5B85AA]' : 'text-ink');
+          }
+          if (isToday && !isStart && !isEnd) {
+            cls += ' border border-dashed border-[#6B9080]';
+          }
+          cells.push(`<button type="button" data-iso="${iso}" class="${cls}">${d}</button>`);
+        }
+
+        const hintText = mode === 'range'
+          ? (!startIso ? '點選出發日期' : (!endIso ? '再點選回程日期（或只選單日）' : `已選 ${diffDaysInclusive(startIso, endIso)} 天：${formatDateRangeText(startIso, endIso)}`))
+          : (startIso ? `已選：${formatIsoSlash(startIso)}` : '點選日期');
+
+        container.innerHTML = `
+          <div class="sketch-card p-3 mt-2 bg-[#FFFDF9] animate-pop">
+            <div class="flex items-center justify-between mb-2">
+              <button type="button" data-cal-nav="-1" class="w-7 h-7 rounded-lg bg-[#F5EDE0] border border-[#D4C5B3] text-xs font-bold text-ink">◀</button>
+              <div class="font-bold text-sm text-ink">${viewYear} 年 ${viewMonth + 1} 月</div>
+              <button type="button" data-cal-nav="1" class="w-7 h-7 rounded-lg bg-[#F5EDE0] border border-[#D4C5B3] text-xs font-bold text-ink">▶</button>
+            </div>
+            <div class="mini-cal-grid text-center text-[11px] font-bold mb-1">
+              <span class="text-[#E07A5F]">日</span><span class="text-inkLight">一</span><span class="text-inkLight">二</span><span class="text-inkLight">三</span><span class="text-inkLight">四</span><span class="text-inkLight">五</span><span class="text-[#5B85AA]">六</span>
+            </div>
+            <div class="mini-cal-grid">${cells.join('')}</div>
+            <div class="mt-2.5 pt-2 dashed-divider flex items-center justify-between gap-2 text-[11px]">
+              <span class="text-inkLight truncate">${esc(hintText)}</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-cal-act="clear" class="px-2 py-0.5 rounded-md border border-[#D4C5B3] text-inkLight hover:text-[#C44536]">清除</button>
+                <button type="button" data-cal-act="today" class="px-2 py-0.5 rounded-md border border-[#D4C5B3] bg-[#FAF6EE] text-ink font-bold">今天</button>
+                <button type="button" data-cal-act="done" class="px-2.5 py-0.5 rounded-md bg-[#6B9080] text-white font-bold">完成</button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        container.querySelectorAll('[data-cal-nav]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            viewMonth += Number(btn.dataset.calNav);
+            if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+            if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+            render();
+          });
+        });
+
+        container.querySelectorAll('[data-iso]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const picked = btn.dataset.iso;
+            if (mode === 'single') {
+              startIso = picked;
+              endIso = '';
+              emit();
+              render();
+              if (options.autoCloseOnSingle) options.onClose?.();
+            } else {
+              if (!startIso || (startIso && endIso)) {
+                startIso = picked;
+                endIso = '';
+              } else if (picked < startIso) {
+                endIso = startIso;
+                startIso = picked;
+              } else if (picked === startIso) {
+                endIso = picked;
+              } else {
+                endIso = picked;
+              }
+              emit();
+              render();
+            }
+          });
+        });
+
+        container.querySelector('[data-cal-act="clear"]').addEventListener('click', () => {
+          startIso = '';
+          endIso = '';
+          emit();
+          render();
+        });
+
+        container.querySelector('[data-cal-act="today"]').addEventListener('click', () => {
+          const now = new Date();
+          viewYear = now.getFullYear();
+          viewMonth = now.getMonth();
+          startIso = todayIso;
+          endIso = '';
+          emit();
+          render();
+        });
+
+        container.querySelector('[data-cal-act="done"]').addEventListener('click', () => {
+          options.onClose?.();
+        });
+      }
+
+      render();
+      return {
+        setRange(s, e) {
+          startIso = s || '';
+          endIso = e || '';
+          const dt = parseIsoDate(startIso);
+          if (dt) { viewYear = dt.getFullYear(); viewMonth = dt.getMonth(); }
+          render();
+        }
+      };
+    }
+
     const uidGen = (prefix = 'id') => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
     const codeGen = () => {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
     };
 
+    // 僅供「本機示範模式」使用的東京示範手帳
     function createSampleTrip(ownerUid = 'demo', ownerName = '我') {
       const shareCode = codeGen();
       return {
@@ -695,6 +1191,8 @@
         shareCode,
         title: '東京春日漫遊 4日',
         dateRange: '2026/04/10 - 04/13',
+        startDate: '2026-04-10',
+        endDate: '2026-04-13',
         ownerId: ownerUid,
         members: [ownerUid],
         memberNames: { [ownerUid]: ownerName },
@@ -712,10 +1210,10 @@
             title: '抵達成田・淺草下町散步',
             date: '04/10 (五)',
             items: [
-              { id: uidGen('it'), time: '12:40', duration: '60分', title: 'Skyliner 直達上野', location: '成田機場第二航廈', category: 'transit', note: '先在櫃檯兌換電子票，選靠窗座位', done: true },
-              { id: uidGen('it'), time: '14:30', duration: '90分', title: '淺草寺雷門＆仲見世通', location: '淺草寺', category: 'spot', note: '抽御神籤、拍五重塔與晴空塔合照', done: false },
-              { id: uidGen('it'), time: '17:30', duration: '75分', title: '淺草今半壽喜燒', location: '淺草今半 國際通本店', category: 'food', note: '已預約 17:30，提早 10 分鐘到', done: false },
-              { id: uidGen('it'), time: '19:30', duration: '60分', title: '淺草唐吉訶德補貨', location: '唐吉訶德 淺草店', category: 'shop', note: '記得帶護照辦理免稅！', done: false }
+              { id: uidGen('it'), time: '12:40', duration: '60分', title: 'Skyliner 直達上野', location: '京成上野駅', lat: 35.7117, lng: 139.7739, category: 'transit', note: '先在櫃檯兌換電子票，選靠窗座位', done: true },
+              { id: uidGen('it'), time: '14:30', duration: '90分', title: '淺草寺雷門＆仲見世通', location: '淺草寺', lat: 35.7148, lng: 139.7967, category: 'spot', note: '抽御神籤、拍五重塔與晴空塔合照', done: false },
+              { id: uidGen('it'), time: '17:30', duration: '75分', title: '淺草今半壽喜燒', location: '淺草今半 國際通本店', lat: 35.7136, lng: 139.7924, category: 'food', note: '已預約 17:30，提早 10 分鐘到', done: false },
+              { id: uidGen('it'), time: '19:30', duration: '60分', title: '淺草唐吉訶德補貨', location: '唐吉訶德 淺草店', lat: 35.7130, lng: 139.7939, category: 'shop', note: '記得帶護照辦理免稅！', done: false }
             ]
           },
           {
@@ -723,9 +1221,9 @@
             title: '表參道咖啡・澀谷展望台',
             date: '04/11 (六)',
             items: [
-              { id: uidGen('it'), time: '10:00', duration: '90分', title: '明治神宮森林參拜', location: '明治神宮', category: 'spot', note: '南參道入口較好拍', done: false },
-              { id: uidGen('it'), time: '12:30', duration: '60分', title: 'AFURI 原宿柚子鹽拉麵', location: 'AFURI 原宿', category: 'food', note: '推薦淡麗柚子鹽＋炙燒叉燒飯', done: false },
-              { id: uidGen('it'), time: '17:20', duration: '90分', title: 'SHIBUYA SKY 日落場', location: 'SHIBUYA SKY', category: 'spot', note: '需寄放包包與帽子，準備電子 QR Code', done: false }
+              { id: uidGen('it'), time: '10:00', duration: '90分', title: '明治神宮森林參拜', location: '明治神宮', lat: 35.6764, lng: 139.6993, category: 'spot', note: '南參道入口較好拍', done: false },
+              { id: uidGen('it'), time: '12:30', duration: '60分', title: 'AFURI 原宿柚子鹽拉麵', location: 'AFURI 原宿', lat: 35.6717, lng: 139.7042, category: 'food', note: '推薦淡麗柚子鹽＋炙燒叉燒飯', done: false },
+              { id: uidGen('it'), time: '17:20', duration: '90分', title: 'SHIBUYA SKY 日落場', location: 'SHIBUYA SKY', lat: 35.6584, lng: 139.7022, category: 'spot', note: '需寄放包包與帽子，準備電子 QR Code', done: false }
             ]
           }
         ],
@@ -758,8 +1256,8 @@
       };
     }
 
-    // 正式帳號使用的空白手帳結構（不含示範資料）
-    function createEmptyTrip(ownerUid, ownerName = '我', title = '我的旅遊手帳', dateRange = '', dayCount = 3) {
+    // 正式帳號使用的空白手帳結構
+    function createEmptyTrip(ownerUid, ownerName = '我', title = '我的旅遊手帳', dateRange = '', dayCount = 3, startDate = '', endDate = '') {
       const shareCode = codeGen();
       const count = Math.max(1, Math.min(30, Number(dayCount || 1)));
       return {
@@ -767,6 +1265,8 @@
         shareCode,
         title,
         dateRange,
+        startDate: startDate || '',
+        endDate: endDate || '',
         ownerId: ownerUid,
         members: [ownerUid],
         memberNames: { [ownerUid]: ownerName },
@@ -781,7 +1281,7 @@
         days: Array.from({ length: count }, (_, i) => ({
           id: uidGen('d'),
           title: `第 ${i + 1} 天行程`,
-          date: `Day ${i + 1}`,
+          date: startDate ? formatDayWithWeekday(addDaysIso(startDate, i)) : `Day ${i + 1}`,
           items: []
         })),
         flights: [],
@@ -795,25 +1295,73 @@
 
     // ---------- 4. 應用全域狀態 ----------
     const state = {
-      mode: 'auth', // 'cloud' | 'demo' | 'auth'
+      mode: 'auth',
       user: null,
       tripsList: [],
       currentTripId: null,
       trip: null,
       activeTab: 'itinerary',
+      itineraryView: 'list', // 'list' | 'map'
+      travelMode: 'transit', // 'transit' | 'walking' | 'driving'
+      mapStyle: 'esri',      // 'esri' | 'gsi' | 'sat'
       activeDayIndex: 0,
       activeCategory: 'all',
-      checklistGroup: 'packing', // 'packing' | 'todo'
+      checklistGroup: 'packing',
       authMode: 'signin', // 'signin' | 'signup'
-      mfaResolver: null,
       unsubTripsList: null,
       unsubCurrentTrip: null,
-      sortableInstance: null
+      sortableInstance: null,
+      leafletMap: null,
+      leafletTileLayer: null,
+      leafletLayerGroup: null,
+      leafletMarkersById: {},
+      mapRenderToken: 0
     };
 
     const LOCAL_DEMO_KEY = 'tabinote_demo_trip_v1';
+    const GEO_CACHE_KEY = 'tabinote_geo_cache_v1';
 
-    // ---------- 5. 工具函式 ----------
+    let geoCache = {};
+    try { geoCache = JSON.parse(localStorage.getItem(GEO_CACHE_KEY) || '{}'); } catch (_) { geoCache = {}; }
+
+    function saveGeoCache() {
+      try { localStorage.setItem(GEO_CACHE_KEY, JSON.stringify(geoCache)); } catch (_) {}
+    }
+
+    async function searchNominatim(queryStr, limit = 1) {
+      const q = (queryStr || '').trim();
+      if (!q) return [];
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=${limit}&accept-language=zh-TW,ja,en&q=${encodeURIComponent(q)}`;
+      const res = await fetch(url);
+      if (!res.ok) return [];
+      const data = await res.json();
+      return Array.isArray(data) ? data.map((r) => ({
+        lat: parseFloat(r.lat),
+        lng: parseFloat(r.lon),
+        displayName: r.display_name
+      })) : [];
+    }
+
+    async function resolveItemCoords(item) {
+      if (typeof item.lat === 'number' && typeof item.lng === 'number' && !Number.isNaN(item.lat)) {
+        return { lat: item.lat, lng: item.lng };
+      }
+      const key = (item.location || item.title || '').trim();
+      if (!key) return null;
+      if (geoCache[key] !== undefined) return geoCache[key];
+
+      try {
+        const results = await searchNominatim(key, 1);
+        const found = results[0] ? { lat: results[0].lat, lng: results[0].lng } : null;
+        geoCache[key] = found;
+        saveGeoCache();
+        return found;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    // ---------- 5. 通用工具與 Google Maps 導航網址 ----------
     function esc(str) {
       return String(str ?? '')
         .replace(/&/g, '&amp;')
@@ -829,7 +1377,7 @@
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
     }
 
     function openModal(title, html, onMount) {
@@ -864,11 +1412,38 @@
       });
     }
 
-    function getMapUrl(queryStr) {
+    function getMapSearchUrl(queryStr) {
       return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(queryStr)}`;
     }
 
-    // ---------- 6. 資料同步層 (Firestore / Local Demo) ----------
+    function getGoogleMapsNavUrl(destText, coords = null, mode = state.travelMode || 'transit') {
+      const dest = (destText && destText.trim())
+        ? destText.trim()
+        : (coords ? `${coords.lat},${coords.lng}` : '');
+      if (!dest) return 'https://www.google.com/maps';
+      return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}&travelmode=${encodeURIComponent(mode)}`;
+    }
+
+    function getGoogleMapsMultiRouteUrl(stops, mode = 'transit') {
+      const destinations = stops
+        .map((s) => (s.location && s.location.trim()) || (typeof s.lat === 'number' ? `${s.lat},${s.lng}` : (s.title || '').trim()))
+        .filter(Boolean);
+      if (destinations.length === 0) return '#';
+      if (destinations.length === 1) {
+        return getGoogleMapsNavUrl(destinations[0], null, mode);
+      }
+      const origin = destinations[0];
+      const dest = destinations[destinations.length - 1];
+      const waypoints = destinations.slice(1, -1).slice(0, 9);
+      const effectiveMode = (waypoints.length > 0 && mode === 'transit') ? 'walking' : mode;
+      let url = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(dest)}&travelmode=${encodeURIComponent(effectiveMode)}`;
+      if (waypoints.length > 0) {
+        url += `&waypoints=${waypoints.map(encodeURIComponent).join('|')}`;
+      }
+      return url;
+    }
+
+    // ---------- 6. 資料同步層 ----------
     function setSyncPill(text, color = '#6B9080') {
       const el = document.getElementById('sync-status-pill');
       el.innerHTML = `<span class="w-1.5 h-1.5 rounded-full" style="background:${color}"></span> ${esc(text)}`;
@@ -941,7 +1516,6 @@
         state.tripsList = list;
 
         if (list.length === 0) {
-          // 正式登入若尚無行程，不自動塞入示範資料，改顯示空白引導畫面
           if (state.unsubCurrentTrip) { state.unsubCurrentTrip(); state.unsubCurrentTrip = null; }
           state.currentTripId = null;
           state.trip = null;
@@ -981,9 +1555,9 @@
       });
     }
 
-    // ---------- 7. Firebase Authentication + Email 驗證 + TOTP 2FA ----------
+    // ---------- 7. Firebase Authentication ----------
     function showAuthView(view) {
-      ['login', 'verify', 'mfa'].forEach((v) => {
+      ['login', 'verify'].forEach((v) => {
         document.getElementById(`auth-view-${v}`).classList.toggle('hidden', v !== view);
       });
     }
@@ -1003,48 +1577,39 @@
         'auth/email-already-in-use': '此電子郵件已經註冊過，請直接登入。',
         'auth/weak-password': '密碼強度不足，請至少設定 6 個字元。',
         'auth/popup-closed-by-user': '已取消 Google 登入視窗。',
-        'auth/unauthorized-domain': '此網域尚未加入 Firebase 授權網域（請部署至 Hosting 或使用 localhost）。',
-        'auth/operation-not-allowed': '尚未在 Firebase Console 啟用此登入／認證方式。',
-        'auth/invalid-verification-code': '6 位數驗證碼不正確或已過期，請重新輸入。',
-        'auth/requires-recent-login': '為保護帳號安全，請先登出並重新登入後再修改雙重認證設定。'
+        'auth/unauthorized-domain': '此網域尚未加入 Firebase 授權網域（請部署至 Firebase Hosting 或使用 localhost）。',
+        'auth/operation-not-allowed': '尚未在 Firebase Console 啟用「電子郵件／密碼」登入方式。',
+        'auth/too-many-requests': '嘗試次數過多，請稍後再試。'
       };
       return map[err.code] || `驗證發生錯誤：${err.message}`;
     }
 
-    // 切換登入 / 註冊頁籤
-    document.getElementById('tab-auth-signin').addEventListener('click', () => {
-      state.authMode = 'signin';
-      document.getElementById('tab-auth-signin').className = 'py-1.5 text-xs font-bold rounded-lg bg-white text-ink shadow-sm';
-      document.getElementById('tab-auth-signup').className = 'py-1.5 text-xs font-bold rounded-lg text-inkLight';
-      document.getElementById('signup-name-wrap').classList.add('hidden');
-      document.getElementById('btn-email-submit').textContent = '電子郵件登入';
-      setAuthError('');
-    });
-    document.getElementById('tab-auth-signup').addEventListener('click', () => {
-      state.authMode = 'signup';
-      document.getElementById('tab-auth-signup').className = 'py-1.5 text-xs font-bold rounded-lg bg-white text-ink shadow-sm';
-      document.getElementById('tab-auth-signin').className = 'py-1.5 text-xs font-bold rounded-lg text-inkLight';
-      document.getElementById('signup-name-wrap').classList.remove('hidden');
-      document.getElementById('btn-email-submit').textContent = '註冊並寄送驗證信';
-      setAuthError('');
-    });
+    function setEmailAuthTab(mode) {
+      state.authMode = mode;
+      const activeCls = 'py-1.5 text-xs font-bold rounded-lg bg-white text-ink shadow-sm';
+      const idleCls = 'py-1.5 text-xs font-bold rounded-lg text-inkLight';
 
-    // Google 登入
+      document.getElementById('tab-auth-signin').className = mode === 'signin' ? activeCls : idleCls;
+      document.getElementById('tab-auth-signup').className = mode === 'signup' ? activeCls : idleCls;
+
+      document.getElementById('signup-name-wrap').classList.toggle('hidden', mode !== 'signup');
+      document.getElementById('btn-email-submit').textContent = mode === 'signup' ? '註冊並寄送驗證信' : '電子郵件登入';
+      setAuthError('');
+    }
+
+    document.getElementById('tab-auth-signin').addEventListener('click', () => setEmailAuthTab('signin'));
+    document.getElementById('tab-auth-signup').addEventListener('click', () => setEmailAuthTab('signup'));
+
     document.getElementById('btn-google-login').addEventListener('click', async () => {
       setAuthError('');
       try {
         const provider = new GoogleAuthProvider();
         await signInWithPopup(auth, provider);
       } catch (err) {
-        if (err.code === 'auth/multi-factor-auth-required') {
-          handleMfaChallenge(err);
-        } else {
-          setAuthError(mapAuthError(err));
-        }
+        setAuthError(mapAuthError(err));
       }
     });
 
-    // 電子郵件登入 / 註冊
     document.getElementById('email-auth-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       setAuthError('');
@@ -1062,15 +1627,10 @@
           await signInWithEmailAndPassword(auth, email, password);
         }
       } catch (err) {
-        if (err.code === 'auth/multi-factor-auth-required') {
-          handleMfaChallenge(err);
-        } else {
-          setAuthError(mapAuthError(err));
-        }
+        setAuthError(mapAuthError(err));
       }
     });
 
-    // 忘記密碼
     document.getElementById('btn-forgot-pwd').addEventListener('click', async () => {
       const email = document.getElementById('auth-email').value.trim();
       if (!email) { setAuthError('請先在上方輸入您的電子郵件，再點選忘記密碼。'); return; }
@@ -1082,38 +1642,6 @@
       }
     });
 
-    // 處理登入時的 TOTP 2FA 挑戰
-    function handleMfaChallenge(err) {
-      state.mfaResolver = getMultiFactorResolver(auth, err);
-      document.getElementById('mfa-signin-code').value = '';
-      document.getElementById('mfa-signin-error').classList.add('hidden');
-      showAuthView('mfa');
-    }
-
-    document.getElementById('mfa-verify-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!state.mfaResolver) return;
-      const code = document.getElementById('mfa-signin-code').value.trim();
-      const errEl = document.getElementById('mfa-signin-error');
-      errEl.classList.add('hidden');
-      try {
-        const totpHint = state.mfaResolver.hints.find((h) => h.factorId === TotpMultiFactorGenerator.FACTOR_ID) || state.mfaResolver.hints[0];
-        const assertion = TotpMultiFactorGenerator.assertionForSignIn(totpHint.uid, code);
-        await state.mfaResolver.resolveSignIn(assertion);
-        state.mfaResolver = null;
-        showToast('雙重認證成功！歡迎回來');
-      } catch (err) {
-        errEl.textContent = mapAuthError(err);
-        errEl.classList.remove('hidden');
-      }
-    });
-
-    document.getElementById('btn-mfa-cancel').addEventListener('click', () => {
-      state.mfaResolver = null;
-      showAuthView('login');
-    });
-
-    // 信箱驗證等待畫面按鈕
     document.getElementById('btn-check-verified').addEventListener('click', async () => {
       if (!auth.currentUser) return;
       await reload(auth.currentUser);
@@ -1142,7 +1670,6 @@
 
     document.getElementById('btn-demo-mode').addEventListener('click', enterDemoMode);
 
-    // 監聽登入狀態
     onAuthStateChanged(auth, (user) => {
       if (!user) {
         if (state.mode !== 'demo') {
@@ -1179,6 +1706,9 @@
             ? 'nav-tab-btn flex flex-col items-center py-1 rounded-xl text-[#8C6B4F] bg-[#F5EDE0] font-bold'
             : 'nav-tab-btn flex flex-col items-center py-1 rounded-xl text-inkLight';
         });
+        if (target === 'itinerary' && state.itineraryView === 'map') {
+          setTimeout(() => state.leafletMap?.invalidateSize(), 80);
+        }
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
     });
@@ -1187,6 +1717,7 @@
     function renderAll() {
       const emptyEl = document.getElementById('cloud-empty-state');
       const bottomNav = document.getElementById('bottom-nav');
+      const headerExportBtn = document.getElementById('btn-header-export-img');
 
       if (!state.trip) {
         document.getElementById('header-trip-title').textContent = '尚未建立手帳';
@@ -1194,11 +1725,13 @@
         document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
         emptyEl.classList.remove('hidden');
         bottomNav.classList.add('hidden');
+        headerExportBtn.classList.add('hidden');
         return;
       }
 
       emptyEl.classList.add('hidden');
       bottomNav.classList.remove('hidden');
+      headerExportBtn.classList.remove('hidden');
       document.querySelectorAll('.tab-panel').forEach((p) => {
         p.classList.toggle('hidden', p.id !== `tab-${state.activeTab}`);
       });
@@ -1211,7 +1744,239 @@
       renderChecklist();
     }
 
-    // ==================== TAB 1: 行程渲染與互動 ====================
+    // ==================== TAB 1: 行程清單 + 地圖預覽與 Google Maps 導航 ====================
+    function setItineraryView(view, focusItemId = null) {
+      state.itineraryView = view;
+      const isMap = view === 'map';
+      document.getElementById('btn-view-list').className = !isMap
+        ? 'py-1.5 text-xs font-bold rounded-lg bg-[#FFFDF8] text-ink shadow-sm flex items-center justify-center gap-1'
+        : 'py-1.5 text-xs font-bold rounded-lg text-inkLight flex items-center justify-center gap-1';
+      document.getElementById('btn-view-map').className = isMap
+        ? 'py-1.5 text-xs font-bold rounded-lg bg-[#FFFDF8] text-ink shadow-sm flex items-center justify-center gap-1'
+        : 'py-1.5 text-xs font-bold rounded-lg text-inkLight flex items-center justify-center gap-1';
+
+      document.getElementById('itinerary-list-view').classList.toggle('hidden', isMap);
+      document.getElementById('itinerary-map-view').classList.toggle('hidden', !isMap);
+
+      if (isMap) {
+        renderItineraryMap(focusItemId);
+      }
+    }
+
+    document.getElementById('btn-view-list').addEventListener('click', () => setItineraryView('list'));
+    document.getElementById('btn-view-map').addEventListener('click', () => setItineraryView('map'));
+
+    document.querySelectorAll('.travel-mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.travelMode = btn.dataset.mode;
+        updateTravelModeButtons();
+        if (state.itineraryView === 'map') renderItineraryMap();
+      });
+    });
+
+    function updateTravelModeButtons() {
+      document.querySelectorAll('.travel-mode-btn').forEach((b) => {
+        const active = b.dataset.mode === state.travelMode;
+        b.className = active
+          ? 'travel-mode-btn px-2 py-0.5 rounded-full text-[11px] font-bold border border-[#5C4B3C] bg-[#5B85AA] text-white'
+          : 'travel-mode-btn px-2 py-0.5 rounded-full text-[11px] font-bold border border-[#C9B8A3] bg-[#FFFDF8] text-inkLight';
+      });
+    }
+
+    function applyMapTileStyle(styleKey) {
+      state.mapStyle = MAP_TILE_STYLES[styleKey] ? styleKey : 'esri';
+      document.querySelectorAll('.map-style-btn').forEach((b) => {
+        const active = b.dataset.style === state.mapStyle;
+        b.className = active
+          ? 'map-style-btn shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-[#5C4B3C] bg-[#8C6B4F] text-white'
+          : 'map-style-btn shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold border border-[#C9B8A3] bg-[#FFFDF8] text-inkLight';
+      });
+
+      const cfg = MAP_TILE_STYLES[state.mapStyle];
+      const mapEl = document.getElementById('itinerary-leaflet-map');
+      mapEl.classList.toggle('warm-filter', Boolean(cfg.warm));
+
+      if (!state.leafletMap) return;
+      if (state.leafletTileLayer) {
+        state.leafletMap.removeLayer(state.leafletTileLayer);
+      }
+      state.leafletTileLayer = L.tileLayer(cfg.url, {
+        attribution: cfg.attribution,
+        maxZoom: cfg.maxZoom
+      }).addTo(state.leafletMap);
+      state.leafletTileLayer.bringToBack();
+    }
+
+    document.querySelectorAll('.map-style-btn').forEach((btn) => {
+      btn.addEventListener('click', () => applyMapTileStyle(btn.dataset.style));
+    });
+
+    function ensureLeafletMap() {
+      if (state.leafletMap || !window.L) return;
+      state.leafletMap = L.map('itinerary-leaflet-map', { zoomControl: true }).setView([35.6812, 139.7671], 12);
+      applyMapTileStyle(state.mapStyle);
+      state.leafletLayerGroup = L.layerGroup().addTo(state.leafletMap);
+    }
+
+    let lastMapBounds = null;
+    document.getElementById('btn-map-fit').addEventListener('click', () => {
+      if (state.leafletMap && lastMapBounds) {
+        state.leafletMap.fitBounds(lastMapBounds, { padding: [36, 36], maxZoom: 15 });
+      }
+    });
+
+    async function renderItineraryMap(focusItemId = null) {
+      if (!state.trip) return;
+      const token = ++state.mapRenderToken;
+      const day = state.trip.days[state.activeDayIndex] || state.trip.days[0];
+      const items = day?.items || [];
+      const filtered = state.activeCategory === 'all'
+        ? items
+        : items.filter((i) => i.category === state.activeCategory);
+
+      ensureLeafletMap();
+      setTimeout(() => state.leafletMap?.invalidateSize(), 60);
+
+      const statusEl = document.getElementById('map-status-text');
+      const stopsListEl = document.getElementById('map-stops-list');
+      const dayRouteBtn = document.getElementById('btn-gmaps-day-route');
+
+      updateTravelModeButtons();
+
+      if (filtered.length === 0) {
+        state.leafletLayerGroup?.clearLayers();
+        statusEl.textContent = '🍃 今天還沒有行程可顯示';
+        dayRouteBtn.classList.add('opacity-50', 'pointer-events-none');
+        dayRouteBtn.href = '#';
+        stopsListEl.innerHTML = `<div class="sketch-card p-5 text-center text-xs text-inkLight">新增行程並填入地點後，就會自動標記在地圖上！</div>`;
+        return;
+      }
+
+      dayRouteBtn.classList.remove('opacity-50', 'pointer-events-none');
+      dayRouteBtn.href = getGoogleMapsMultiRouteUrl(filtered, state.travelMode);
+      statusEl.textContent = `🔍 正在定位 ${filtered.length} 個行程地點...`;
+
+      const resolved = [];
+      let fetchedRemoteCount = 0;
+      for (let i = 0; i < filtered.length; i++) {
+        if (token !== state.mapRenderToken) return;
+        const item = filtered[i];
+        const hasLocal = (typeof item.lat === 'number' && typeof item.lng === 'number') || geoCache[(item.location || item.title || '').trim()] !== undefined;
+        if (!hasLocal && fetchedRemoteCount > 0) {
+          await new Promise((r) => setTimeout(r, 650));
+          if (token !== state.mapRenderToken) return;
+        }
+        const coords = await resolveItemCoords(item);
+        if (!hasLocal) fetchedRemoteCount++;
+        resolved.push({ item, index: i + 1, coords });
+      }
+
+      if (token !== state.mapRenderToken) return;
+
+      state.leafletLayerGroup?.clearLayers();
+      state.leafletMarkersById = {};
+      const latLngs = [];
+
+      resolved.forEach(({ item, index, coords }) => {
+        if (!coords) return;
+        const cat = CATEGORIES[item.category] || CATEGORIES.spot;
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="map-pin-badge" style="background:${cat.color}"><span>${index}</span></div>`,
+          iconSize: [30, 30],
+          iconAnchor: [15, 30],
+          popupAnchor: [0, -28]
+        });
+
+        const navUrl = getGoogleMapsNavUrl(item.location || item.title, coords, state.travelMode);
+        const popupHtml = `
+          <div style="min-width:175px;">
+            <div style="font-size:11px; color:#847163; margin-bottom:2px;">
+              <strong>#${index}</strong> ${item.time ? esc(item.time) : ''} · ${cat.icon} ${cat.label}
+            </div>
+            <div style="font-weight:700; font-size:13px; color:#4A3B32;">${esc(item.title)}</div>
+            ${item.location ? `<div style="font-size:11px; color:#847163; margin-top:2px;">📍 ${esc(item.location)}</div>` : ''}
+            <a href="${navUrl}" target="_blank" rel="noopener"
+              style="display:block; text-align:center; margin-top:8px; padding:5px 8px; background:#6B9080; color:#fff; border-radius:8px; font-weight:700; font-size:11px; text-decoration:none;">
+              🧭 Google Maps 導航 ↗
+            </a>
+          </div>
+        `;
+
+        const marker = L.marker([coords.lat, coords.lng], { icon })
+          .addTo(state.leafletLayerGroup)
+          .bindPopup(popupHtml, { autoPanPadding: [24, 24], maxWidth: 230 });
+
+        state.leafletMarkersById[item.id] = { marker, coords };
+        latLngs.push([coords.lat, coords.lng]);
+      });
+
+      if (latLngs.length > 1) {
+        L.polyline(latLngs, {
+          color: '#8C6B4F',
+          weight: 3.5,
+          opacity: 0.85,
+          dashArray: '7, 7'
+        }).addTo(state.leafletLayerGroup);
+      }
+
+      const mappedCount = latLngs.length;
+      statusEl.textContent = mappedCount === filtered.length
+        ? `📍 已在地圖標記全部 ${mappedCount} 個景點`
+        : `📍 已標記 ${mappedCount} / ${filtered.length} 個景點（未標記可點編輯定位）`;
+
+      if (latLngs.length > 0 && state.leafletMap) {
+        lastMapBounds = L.latLngBounds(latLngs);
+        if (focusItemId && state.leafletMarkersById[focusItemId]) {
+          const target = state.leafletMarkersById[focusItemId];
+          state.leafletMap.setView([target.coords.lat, target.coords.lng], 15, { animate: false });
+          target.marker.openPopup();
+        } else {
+          state.leafletMap.fitBounds(lastMapBounds, { padding: [36, 36], maxZoom: 15 });
+        }
+      } else {
+        lastMapBounds = null;
+      }
+
+      stopsListEl.innerHTML = resolved.map(({ item, index, coords }) => {
+        const cat = CATEGORIES[item.category] || CATEGORIES.spot;
+        const navUrl = getGoogleMapsNavUrl(item.location || item.title, coords, state.travelMode);
+        return `
+          <div class="sketch-card p-2.5 flex items-center justify-between gap-2">
+            <button type="button" class="btn-focus-pin flex items-center gap-2.5 min-w-0 flex-1 text-left" data-id="${esc(item.id)}">
+              <span class="w-7 h-7 shrink-0 rounded-full border-[1.6px] border-[#4A3B32] text-white font-hand text-sm font-bold flex items-center justify-center" style="background:${cat.color}">${index}</span>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-ink truncate">${item.time ? `<span class="font-hand text-inkLight mr-1">${esc(item.time)}</span>` : ''}${esc(item.title)}</div>
+                <div class="text-[11px] truncate ${coords ? 'text-inkLight' : 'text-[#E07A5F]'}">
+                  ${coords ? `📍 ${esc(item.location || item.title)}` : '⚠️ 無法自動定位，點右側直接用 Google Maps 導航'}
+                </div>
+              </div>
+            </button>
+            <a href="${navUrl}" target="_blank" rel="noopener" class="sketch-btn shrink-0 px-2.5 py-1.5 bg-[#EFF5F2] text-[#4E7A66] text-[11px] font-bold flex items-center gap-1">
+              <span>🧭</span> 導航
+            </a>
+          </div>
+        `;
+      }).join('');
+
+      stopsListEl.querySelectorAll('.btn-focus-pin').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const entry = state.leafletMarkersById[btn.dataset.id];
+          if (entry && state.leafletMap) {
+            state.leafletMap.setView([entry.coords.lat, entry.coords.lng], 16, { animate: false });
+            entry.marker.openPopup();
+            document.getElementById('itinerary-leaflet-map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+          } else {
+            const target = day.items.find((x) => x.id === btn.dataset.id);
+            if (target) {
+              showToast('此地點尚未定位，請在編輯視窗點「🔍 定位」搜尋');
+              openItineraryItemModal(target);
+            }
+          }
+        });
+      });
+    }
+
     function renderItinerary() {
       const days = state.trip.days || [];
       if (days.length === 0) {
@@ -1219,7 +1984,6 @@
       }
       const day = state.trip.days[state.activeDayIndex] || state.trip.days[0];
 
-      // 天數膠囊
       const pillsEl = document.getElementById('day-pills-container');
       pillsEl.innerHTML = state.trip.days.map((d, idx) => {
         const active = idx === state.activeDayIndex;
@@ -1247,18 +2011,17 @@
       });
       document.getElementById('btn-add-day').addEventListener('click', () => {
         const nextNum = state.trip.days.length + 1;
-        state.trip.days.push({ id: uidGen('d'), title: `第 ${nextNum} 天探索`, date: `Day ${nextNum}`, items: [] });
+        const autoDate = state.trip.startDate ? formatDayWithWeekday(addDaysIso(state.trip.startDate, nextNum - 1)) : `Day ${nextNum}`;
+        state.trip.days.push({ id: uidGen('d'), title: `第 ${nextNum} 天探索`, date: autoDate, items: [] });
         state.activeDayIndex = state.trip.days.length - 1;
         saveTrip();
         showToast(`已新增 Day ${nextNum}`);
       });
 
-      // 當天標題卡
       document.getElementById('current-day-badge').textContent = `DAY ${state.activeDayIndex + 1}`;
       document.getElementById('current-day-date').textContent = day.date || '';
       document.getElementById('current-day-title').textContent = day.title || '尚未命名今日主題';
 
-      // 分類篩選樣式
       document.querySelectorAll('.cat-filter-btn').forEach((btn) => {
         const cat = btn.dataset.cat;
         const active = cat === state.activeCategory;
@@ -1297,16 +2060,16 @@
       } else {
         listEl.innerHTML = filtered.map((item) => {
           const cat = CATEGORIES[item.category] || CATEGORIES.spot;
+          const destQuery = item.location || item.title;
+          const navUrl = getGoogleMapsNavUrl(destQuery, typeof item.lat === 'number' ? { lat: item.lat, lng: item.lng } : null);
           return `
             <div class="sketch-card p-3.5 pt-4 ${item.done ? 'opacity-65' : ''}" data-item-id="${esc(item.id)}">
               <div class="washi-tape" style="background-color:${cat.tape}; width:52px; height:13px; top:-7px;"></div>
               <div class="flex items-start gap-2.5">
-                <!-- 勾選完成 -->
                 <button type="button" class="btn-toggle-item mt-0.5 w-6 h-6 shrink-0 rounded-full border-[1.8px] flex items-center justify-center text-xs font-bold transition ${
                   item.done ? 'bg-[#6B9080] border-[#4A3B32] text-white' : 'bg-white border-[#8C6B4F] text-transparent'
                 }" data-id="${esc(item.id)}" title="標記完成">✓</button>
 
-                <!-- 行程主體 -->
                 <div class="flex-1 min-w-0">
                   <div class="flex items-center flex-wrap gap-1.5 mb-1">
                     ${item.time ? `<span class="font-hand text-sm font-bold text-ink bg-[#F3ECE0] px-2 py-0.2 rounded-md border border-[#D4C5B3]">${esc(item.time)}</span>` : ''}
@@ -1317,9 +2080,17 @@
                   <h3 class="font-bold text-[15px] leading-snug ${item.done ? 'line-through text-inkLight' : 'text-ink'}">${esc(item.title)}</h3>
 
                   ${item.location ? `
-                    <a href="${getMapUrl(item.location)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs text-[#5B85AA] font-bold mt-1 hover:underline">
-                      <span>📍</span><span class="truncate max-w-[200px]">${esc(item.location)}</span><span class="text-[10px]">↗</span>
-                    </a>
+                    <div class="flex items-center flex-wrap gap-1.5 mt-1.5">
+                      <a href="${getMapSearchUrl(item.location)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs text-[#5B85AA] font-bold hover:underline">
+                        <span>📍</span><span class="truncate max-w-[165px]">${esc(item.location)}</span>
+                      </a>
+                      <a href="${navUrl}" target="_blank" rel="noopener" class="inline-flex items-center gap-0.5 text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#EFF5F2] text-[#4E7A66] border border-[#6B9080]/50">
+                        🧭 導航 ↗
+                      </a>
+                      <button type="button" class="btn-item-on-map inline-flex items-center gap-0.5 text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#EEF4F9] text-[#5B85AA] border border-[#5B85AA]/40" data-id="${esc(item.id)}">
+                        🗺️ 預覽
+                      </button>
+                    </div>
                   ` : ''}
 
                   ${item.note ? `<p class="text-xs text-inkLight mt-1.5 bg-[#FAF6EE] rounded-lg px-2.5 py-1.5 border border-dashed border-[#D8C9B5] whitespace-pre-line">${esc(item.note)}</p>` : ''}
@@ -1330,7 +2101,6 @@
                   </div>
                 </div>
 
-                <!-- 拖曳把手 -->
                 ${state.activeCategory === 'all' ? `
                   <div class="drag-handle shrink-0 self-center px-1.5 py-3 text-inkLight/70 hover:text-ink cursor-grab active:cursor-grabbing text-lg select-none" title="長按拖曳排序">⠿</div>
                 ` : ''}
@@ -1339,12 +2109,14 @@
           `;
         }).join('');
 
-        // 綁定卡片事件
         listEl.querySelectorAll('.btn-toggle-item').forEach((btn) => {
           btn.addEventListener('click', () => {
             const target = day.items.find((i) => i.id === btn.dataset.id);
             if (target) { target.done = !target.done; saveTrip(); }
           });
+        });
+        listEl.querySelectorAll('.btn-item-on-map').forEach((btn) => {
+          btn.addEventListener('click', () => setItineraryView('map', btn.dataset.id));
         });
         listEl.querySelectorAll('.btn-edit-item').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -1362,7 +2134,6 @@
         });
       }
 
-      // 初始化 SortableJS (僅在「全部」分類啟用)
       if (state.sortableInstance) {
         state.sortableInstance.destroy();
         state.sortableInstance = null;
@@ -1381,9 +2152,12 @@
           }
         });
       }
+
+      if (state.itineraryView === 'map') {
+        renderItineraryMap();
+      }
     }
 
-    // 分類篩選點擊
     document.querySelectorAll('.cat-filter-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.activeCategory = btn.dataset.cat;
@@ -1391,14 +2165,18 @@
       });
     });
 
-    // 編輯當天資訊 / 刪除當天
+    // 編輯當天資訊（整合小日曆）
     document.getElementById('btn-edit-day').addEventListener('click', () => {
       const day = state.trip.days[state.activeDayIndex];
       openModal(`編輯 Day ${state.activeDayIndex + 1}`, `
         <form id="form-edit-day" class="space-y-3">
           <div>
-            <label class="block text-xs font-bold text-inkLight mb-1">日期標示</label>
-            <input name="date" class="sketch-input" value="${esc(day.date)}" placeholder="例如：04/10 (五)" />
+            <label class="block text-xs font-bold text-inkLight mb-1">日期標示（可點右側小日曆選擇）</label>
+            <div class="flex gap-2">
+              <input id="edit-day-date-input" name="date" class="sketch-input flex-1" value="${esc(day.date)}" placeholder="例如：04/10 (五)" />
+              <button type="button" id="btn-toggle-day-cal" class="sketch-btn px-3 bg-[#FFFDF8] text-base shrink-0" title="開啟小日曆">📅</button>
+            </div>
+            <div id="edit-day-cal-wrap" class="hidden"></div>
           </div>
           <div>
             <label class="block text-xs font-bold text-inkLight mb-1">今日行程主題</label>
@@ -1407,6 +2185,26 @@
           <button type="submit" class="sketch-btn w-full py-2.5 bg-[#8C6B4F] text-white font-bold text-sm">儲存變更</button>
         </form>
       `, (body) => {
+        const calWrap = body.querySelector('#edit-day-cal-wrap');
+        const dateInput = body.querySelector('#edit-day-date-input');
+        let mounted = false;
+        body.querySelector('#btn-toggle-day-cal').addEventListener('click', () => {
+          calWrap.classList.toggle('hidden');
+          if (!mounted) {
+            mounted = true;
+            const guessStart = state.trip.startDate ? addDaysIso(state.trip.startDate, state.activeDayIndex) : '';
+            mountMiniCalendar(calWrap, {
+              mode: 'single',
+              start: guessStart,
+              autoCloseOnSingle: true,
+              onChange: ({ start }) => {
+                dateInput.value = start ? formatDayWithWeekday(start) : '';
+              },
+              onClose: () => calWrap.classList.add('hidden')
+            });
+          }
+        });
+
         body.querySelector('#form-edit-day').addEventListener('submit', (e) => {
           e.preventDefault();
           const fd = new FormData(e.target);
@@ -1430,9 +2228,12 @@
       showToast('已刪除該天行程');
     });
 
-    // 新增 / 編輯行程彈窗
+    // 新增 / 編輯行程彈窗（含地點搜尋定位）
     function openItineraryItemModal(existing = null) {
       const isEdit = Boolean(existing);
+      let pickedLat = typeof existing?.lat === 'number' ? existing.lat : null;
+      let pickedLng = typeof existing?.lng === 'number' ? existing.lng : null;
+
       openModal(isEdit ? '編輯行程卡片' : '新增行程卡片', `
         <form id="form-itinerary-item" class="space-y-3">
           <div class="grid grid-cols-2 gap-2.5">
@@ -1462,12 +2263,20 @@
 
           <div>
             <label class="block text-xs font-bold text-inkLight mb-1">行程名稱 *</label>
-            <input name="title" required class="sketch-input" value="${esc(existing?.title || '')}" placeholder="例如：淺草寺雷門參拜" />
+            <input id="item-title-input" name="title" required class="sketch-input" value="${esc(existing?.title || '')}" placeholder="例如：淺草寺雷門參拜" />
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-inkLight mb-1">地點名稱 / 地址（自動產生 Google Maps 導航）</label>
-            <input name="location" class="sketch-input" value="${esc(existing?.location || '')}" placeholder="例如：淺草寺" />
+            <label class="block text-xs font-bold text-inkLight mb-1">地點名稱 / 地址（供地圖預覽與 Google Maps 導航）</label>
+            <div class="flex gap-2">
+              <input id="item-location-input" name="location" class="sketch-input flex-1" value="${esc(existing?.location || '')}" placeholder="例如：淺草寺、清水寺" />
+              <button type="button" id="btn-search-geo" class="sketch-btn px-3 bg-[#EEF4F9] text-[#5B85AA] text-xs font-bold shrink-0">🔍 定位</button>
+            </div>
+            <div id="geo-status-bar" class="mt-1.5 flex items-center justify-between text-[11px] ${pickedLat !== null ? '' : 'hidden'}">
+              <span id="geo-coord-text" class="text-[#4E7A66] font-bold">✓ 已定位地圖座標 (${pickedLat !== null ? `${pickedLat.toFixed(4)}, ${pickedLng.toFixed(4)}` : ''})</span>
+              <button type="button" id="btn-clear-geo" class="text-inkLight underline">清除定位</button>
+            </div>
+            <div id="geo-results-list" class="hidden mt-2 space-y-1.5"></div>
           </div>
 
           <div>
@@ -1480,19 +2289,74 @@
           </button>
         </form>
       `, (body) => {
+        const locInput = body.querySelector('#item-location-input');
+        const titleInput = body.querySelector('#item-title-input');
+        const resultsEl = body.querySelector('#geo-results-list');
+        const statusBar = body.querySelector('#geo-status-bar');
+        const coordText = body.querySelector('#geo-coord-text');
+
+        body.querySelector('#btn-clear-geo').addEventListener('click', () => {
+          pickedLat = null;
+          pickedLng = null;
+          statusBar.classList.add('hidden');
+        });
+
+        body.querySelector('#btn-search-geo').addEventListener('click', async () => {
+          const q = (locInput.value || titleInput.value).trim();
+          if (!q) { showToast('請先輸入地點名稱或行程名稱'); return; }
+          resultsEl.classList.remove('hidden');
+          resultsEl.innerHTML = `<div class="text-xs text-inkLight p-2">🔍 搜尋地點座標中...</div>`;
+          try {
+            const list = await searchNominatim(q, 4);
+            if (list.length === 0) {
+              resultsEl.innerHTML = `<div class="text-xs text-[#E07A5F] bg-[#FDECE9] rounded-lg p-2">找不到相符地點，可嘗試輸入更完整地名或日文／英文名稱（仍可直接用 Google Maps 導航）</div>`;
+              return;
+            }
+            resultsEl.innerHTML = list.map((r, i) => `
+              <button type="button" data-idx="${i}" class="btn-pick-geo w-full text-left p-2 rounded-xl border border-[#D4C5B3] bg-[#FFFDF8] hover:bg-[#F5EDE0] text-xs">
+                <div class="font-bold text-ink truncate">📍 ${esc(r.displayName.split(',')[0])}</div>
+                <div class="text-[10px] text-inkLight truncate">${esc(r.displayName)}</div>
+              </button>
+            `).join('');
+
+            resultsEl.querySelectorAll('.btn-pick-geo').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const chosen = list[Number(btn.dataset.idx)];
+                pickedLat = chosen.lat;
+                pickedLng = chosen.lng;
+                if (!locInput.value.trim()) {
+                  locInput.value = chosen.displayName.split(',')[0].trim();
+                }
+                coordText.textContent = `✓ 已定位地圖座標 (${pickedLat.toFixed(4)}, ${pickedLng.toFixed(4)})`;
+                statusBar.classList.remove('hidden');
+                resultsEl.classList.add('hidden');
+                showToast('已鎖定地圖座標！');
+              });
+            });
+          } catch (_) {
+            resultsEl.innerHTML = `<div class="text-xs text-[#E07A5F] p-2">定位服務暫時無法連線</div>`;
+          }
+        });
+
         body.querySelector('#form-itinerary-item').addEventListener('submit', (e) => {
           e.preventDefault();
           const fd = new FormData(e.target);
+          const newLoc = fd.get('location').trim();
+          const locChanged = isEdit && newLoc !== (existing?.location || '') && pickedLat === existing?.lat;
           const payload = {
             id: existing?.id || uidGen('it'),
             time: fd.get('time'),
             duration: fd.get('duration').trim(),
             category: fd.get('category'),
             title: fd.get('title').trim(),
-            location: fd.get('location').trim(),
+            location: newLoc,
             note: fd.get('note').trim(),
             done: existing?.done || false
           };
+          if (!locChanged && pickedLat !== null && pickedLng !== null) {
+            payload.lat = pickedLat;
+            payload.lng = pickedLng;
+          }
           const day = state.trip.days[state.activeDayIndex];
           if (isEdit) {
             const idx = day.items.findIndex((i) => i.id === existing.id);
@@ -1509,7 +2373,25 @@
 
     document.getElementById('btn-add-item').addEventListener('click', () => openItineraryItemModal(null));
 
-    // ==================== TAB 2: 航班・住宿・交通票券 ====================
+    // ==================== TAB 2: 機酒與交通票券 ====================
+    function openConfirmModal(message, onConfirm) {
+      openModal('確認刪除', `
+        <div class="space-y-4">
+          <p class="text-sm text-ink leading-relaxed">${esc(message)}</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" id="btn-confirm-cancel" class="sketch-btn py-2 bg-[#FFFDF8] text-ink text-xs font-bold">取消</button>
+            <button type="button" id="btn-confirm-ok" class="sketch-btn py-2 bg-[#E07A5F] text-white text-xs font-bold">確定刪除</button>
+          </div>
+        </div>
+      `, (body) => {
+        body.querySelector('#btn-confirm-cancel').addEventListener('click', closeModal);
+        body.querySelector('#btn-confirm-ok').addEventListener('click', () => {
+          closeModal();
+          onConfirm?.();
+        });
+      });
+    }
+
     function renderTickets() {
       const flights = state.trip.flights || [];
       const hotels = state.trip.hotels || [];
@@ -1518,43 +2400,45 @@
       // 1. 航班登機證卡片
       const fEl = document.getElementById('flights-list');
       if (flights.length === 0) {
-        fEl.innerHTML = `<div class="sketch-card p-4 text-center text-xs text-inkLight">尚未新增航班資訊</div>`;
+        fEl.innerHTML = `<div class="sketch-card p-5 text-center text-xs text-inkLight">尚無航班資料，點上方「＋ 新增航班」可輸入班號快速帶入！</div>`;
       } else {
         fEl.innerHTML = flights.map((fl) => `
-          <div class="sketch-card overflow-hidden">
-            <div class="bg-[#5B85AA] text-white px-4 py-2 flex items-center justify-between text-xs font-bold">
-              <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded-full bg-white/20">${esc(fl.tag || '航班')}</span>
-                <span>${esc(fl.airline)} ${esc(fl.flightNo)}</span>
+          <div class="sketch-card relative">
+            <div class="ticket-notch-left"></div>
+            <div class="ticket-notch-right"></div>
+            <div class="bg-[#5B85AA] text-white px-4 py-2 rounded-t-[14px] flex items-center justify-between gap-2 text-xs font-bold">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="px-2 py-0.5 rounded-full bg-white/20 text-[10px] shrink-0">${esc(fl.tag || '航班')}</span>
+                <span class="truncate">${esc(fl.airline)} ${esc(fl.flightNo)}</span>
               </div>
-              <span class="font-hand text-sm">${esc(fl.date)}</span>
+              <span class="font-hand text-sm shrink-0">${esc(fl.date || '')}</span>
             </div>
-            <div class="p-4 relative">
-              <div class="ticket-notch-left"></div>
-              <div class="ticket-notch-right"></div>
-              <div class="grid grid-cols-3 items-center text-center">
+            <div class="p-4">
+              <div class="grid grid-cols-3 items-center text-center gap-2">
                 <div>
-                  <div class="font-hand text-3xl font-bold text-ink">${esc(fl.fromCode)}</div>
-                  <div class="text-[11px] text-inkLight">${esc(fl.fromDetail)}</div>
-                  <div class="font-hand text-sm font-bold text-[#5B85AA] mt-0.5">${esc(fl.depTime)}</div>
+                  <div class="font-hand text-2xl font-bold text-ink leading-none">${esc(fl.fromCode || '---')}</div>
+                  <div class="text-[11px] text-inkLight mt-1 truncate">${esc(fl.fromDetail || '')}</div>
+                  <div class="font-hand text-base font-bold text-[#5B85AA] mt-0.5">${esc(fl.depTime || '--:--')}</div>
                 </div>
-                <div class="flex flex-col items-center">
-                  <span class="text-lg">✈️</span>
-                  <div class="w-full border-t-[1.5px] border-dashed border-[#B5A291] my-1"></div>
-                  <span class="text-[10px] text-inkLight">DIRECT</span>
+                <div class="flex flex-col items-center justify-center text-inkLight">
+                  <span class="text-lg leading-none">✈️</span>
+                  <div class="w-full border-t-[1.5px] border-dashed border-[#B5A291] my-1.5"></div>
+                  <span class="font-hand text-[11px]">${esc(fl.flightNo || '')}</span>
                 </div>
                 <div>
-                  <div class="font-hand text-3xl font-bold text-ink">${esc(fl.toCode)}</div>
-                  <div class="text-[11px] text-inkLight">${esc(fl.toDetail)}</div>
-                  <div class="font-hand text-sm font-bold text-[#5B85AA] mt-0.5">${esc(fl.arrTime)}</div>
+                  <div class="font-hand text-2xl font-bold text-ink leading-none">${esc(fl.toCode || '---')}</div>
+                  <div class="text-[11px] text-inkLight mt-1 truncate">${esc(fl.toDetail || '')}</div>
+                  <div class="font-hand text-base font-bold text-[#5B85AA] mt-0.5">${esc(fl.arrTime || '--:--')}</div>
                 </div>
               </div>
 
-              <div class="mt-3 pt-2.5 dashed-divider flex items-center justify-between text-xs">
+              <div class="mt-3 pt-2.5 dashed-divider flex items-center justify-between text-xs gap-2 flex-wrap">
                 <button type="button" class="btn-copy-pnr font-hand text-sm font-bold bg-[#F3ECE0] px-2.5 py-0.5 rounded-lg border border-[#D4C5B3]" data-copy="${esc(fl.pnr)}">
                   訂位代號：${esc(fl.pnr || '—')} 📋
                 </button>
-                <div class="flex gap-2.5 text-inkLight font-bold">
+                <div class="flex items-center gap-2 text-inkLight font-bold">
+                  <a href="${getFlightLiveStatusUrl(fl.flightNo, fl.date)}" target="_blank" rel="noopener" class="text-[11px] text-[#5B85AA] hover:underline">🌐 查動態</a>
+                  <button type="button" class="btn-dup-return text-[11px] text-[#4E7A66] hover:underline" data-id="${esc(fl.id)}" title="依此航班自動建立回程">🔄 建回程</button>
                   <button type="button" class="btn-edit-flight hover:text-ink" data-id="${esc(fl.id)}">編輯</button>
                   <button type="button" class="btn-del-flight hover:text-[#C44536]" data-id="${esc(fl.id)}">刪除</button>
                 </div>
@@ -1565,131 +2449,425 @@
         `).join('');
 
         fEl.querySelectorAll('.btn-copy-pnr').forEach((b) => b.addEventListener('click', () => copyText(b.dataset.copy, '訂位代號')));
+        fEl.querySelectorAll('.btn-dup-return').forEach((b) => b.addEventListener('click', () => {
+          const src = flights.find(x => x.id === b.dataset.id);
+          if (!src) return;
+          const srcSched = FLIGHT_SCHEDULES.find(s => s.no === normalizeFlightNo(src.flightNo));
+          const retSched = srcSched?.returnNo ? FLIGHT_SCHEDULES.find(s => s.no === srcSched.returnNo) : null;
+          const nextTag = src.tag === '回程' ? '去程' : '回程';
+          const defaultDate = nextTag === '回程'
+            ? (state.trip?.endDate ? formatIsoSlash(state.trip.endDate) : '')
+            : (state.trip?.startDate ? formatIsoSlash(state.trip.startDate) : '');
+          openFlightModal(null, retSched ? {
+            tag: nextTag,
+            date: defaultDate,
+            airline: retSched.airline,
+            flightNo: retSched.no,
+            fromCode: retSched.from,
+            toCode: retSched.to,
+            fromDetail: retSched.fromDetail,
+            toDetail: retSched.toDetail,
+            depTime: retSched.dep,
+            arrTime: retSched.arr,
+            pnr: src.pnr || '',
+            note: src.note || ''
+          } : {
+            tag: nextTag,
+            date: defaultDate,
+            airline: src.airline,
+            flightNo: normalizeFlightNo(src.flightNo).slice(0, 2),
+            fromCode: src.toCode,
+            toCode: src.fromCode,
+            fromDetail: src.toDetail,
+            toDetail: src.fromDetail,
+            depTime: '15:00',
+            arrTime: '18:00',
+            pnr: src.pnr || '',
+            note: src.note || ''
+          });
+          showToast(retSched ? `已自動帶入對應回程 ${retSched.no} 班表！` : '已對調起降機場與訂位代號，請填入回程班號');
+        }));
         fEl.querySelectorAll('.btn-edit-flight').forEach((b) => b.addEventListener('click', () => openFlightModal(flights.find(x => x.id === b.dataset.id))));
         fEl.querySelectorAll('.btn-del-flight').forEach((b) => b.addEventListener('click', () => {
-          if (!confirm('刪除此航班卡片？')) return;
-          state.trip.flights = flights.filter(x => x.id !== b.dataset.id);
-          saveTrip();
+          openConfirmModal('確定要刪除這張航班登機證嗎？', () => {
+            state.trip.flights = flights.filter(x => x.id !== b.dataset.id);
+            saveTrip();
+            showToast('已刪除航班');
+          });
         }));
       }
 
-      // 2. 住宿卡片
+      // 2. 住宿飯店卡片
       const hEl = document.getElementById('hotels-list');
       if (hotels.length === 0) {
-        hEl.innerHTML = `<div class="sketch-card p-4 text-center text-xs text-inkLight">尚未新增住宿資訊</div>`;
+        hEl.innerHTML = `<div class="sketch-card p-5 text-center text-xs text-inkLight">尚無住宿紀錄，點上方「＋ 新增住宿」記下飯店地址與訂房編號！</div>`;
       } else {
         hEl.innerHTML = hotels.map((ht) => `
           <div class="sketch-card p-4 pt-5">
             <div class="washi-tape bg-[#C49A6C]"></div>
             <div class="flex items-start justify-between gap-2">
-              <h3 class="font-bold text-[15px] text-ink">${esc(ht.name)}</h3>
-              <div class="flex gap-2 text-xs text-inkLight font-bold shrink-0">
+              <h3 class="font-bold text-[15px] text-ink leading-snug">🏨 ${esc(ht.name)}</h3>
+              <div class="flex items-center gap-2 text-xs text-inkLight font-bold shrink-0">
                 <button type="button" class="btn-edit-hotel hover:text-ink" data-id="${esc(ht.id)}">編輯</button>
                 <button type="button" class="btn-del-hotel hover:text-[#C44536]" data-id="${esc(ht.id)}">刪除</button>
               </div>
             </div>
-            <div class="grid grid-cols-2 gap-2 mt-2.5 bg-[#FAF6EE] p-2.5 rounded-xl border border-[#E2D6C5] text-xs">
-              <div><span class="text-[10px] text-inkLight block">CHECK-IN</span><strong class="font-hand text-sm">${esc(ht.checkIn)}</strong></div>
-              <div><span class="text-[10px] text-inkLight block">CHECK-OUT</span><strong class="font-hand text-sm">${esc(ht.checkOut)}</strong></div>
+
+            <div class="grid grid-cols-2 gap-2 mt-2.5 text-xs">
+              <div class="bg-[#FAF6EE] border border-[#E2D5C3] rounded-xl px-2.5 py-1.5">
+                <div class="text-[10px] text-inkLight">Check-in</div>
+                <div class="font-hand text-sm font-bold text-ink">${esc(ht.checkIn || '—')}</div>
+              </div>
+              <div class="bg-[#FAF6EE] border border-[#E2D5C3] rounded-xl px-2.5 py-1.5">
+                <div class="text-[10px] text-inkLight">Check-out</div>
+                <div class="font-hand text-sm font-bold text-ink">${esc(ht.checkOut || '—')}</div>
+              </div>
             </div>
+
             ${ht.address ? `
-              <div class="mt-2.5 flex items-center justify-between gap-2 text-xs">
-                <a href="${getMapUrl(ht.address)}" target="_blank" rel="noopener" class="text-[#5B85AA] font-bold truncate hover:underline">📍 ${esc(ht.address)} ↗</a>
-                <button type="button" class="btn-copy-addr shrink-0 text-[11px] px-2 py-0.5 rounded-md bg-[#F3ECE0] border border-[#D4C5B3]" data-copy="${esc(ht.address)}">複製地址</button>
+              <div class="mt-2.5 flex items-center justify-between gap-2 text-xs bg-[#FFFDF9] border border-dashed border-[#D8C9B5] rounded-xl px-2.5 py-2">
+                <button type="button" class="btn-copy-addr text-left text-inkLight hover:text-ink truncate flex-1" data-copy="${esc(ht.address)}" title="點此複製地址">
+                  📍 ${esc(ht.address)} 📋
+                </button>
+                <a href="${getGoogleMapsNavUrl(ht.address || ht.name)}" target="_blank" rel="noopener" class="shrink-0 px-2 py-0.5 rounded-full bg-[#EFF5F2] text-[#4E7A66] border border-[#6B9080]/50 text-[11px] font-bold">
+                  🧭 導航 ↗
+                </a>
               </div>
             ` : ''}
+
             ${ht.bookingNo ? `
-              <button type="button" class="btn-copy-book mt-2 text-xs font-hand font-bold bg-[#F3ECE0] px-2.5 py-0.5 rounded-lg border border-[#D4C5B3]" data-copy="${esc(ht.bookingNo)}">
-                訂房編號：${esc(ht.bookingNo)} 📋
-              </button>
+              <div class="mt-2">
+                <button type="button" class="btn-copy-booking font-hand text-xs font-bold bg-[#F3ECE0] px-2.5 py-0.5 rounded-lg border border-[#D4C5B3]" data-copy="${esc(ht.bookingNo)}">
+                  訂房編號：${esc(ht.bookingNo)} 📋
+                </button>
+              </div>
             ` : ''}
-            ${ht.note ? `<p class="text-xs text-inkLight mt-2 pt-2 dashed-divider">${esc(ht.note)}</p>` : ''}
+
+            ${ht.note ? `<p class="text-[11px] text-inkLight mt-2 whitespace-pre-line">${esc(ht.note)}</p>` : ''}
           </div>
         `).join('');
 
         hEl.querySelectorAll('.btn-copy-addr').forEach((b) => b.addEventListener('click', () => copyText(b.dataset.copy, '飯店地址')));
-        hEl.querySelectorAll('.btn-copy-book').forEach((b) => b.addEventListener('click', () => copyText(b.dataset.copy, '訂房編號')));
+        hEl.querySelectorAll('.btn-copy-booking').forEach((b) => b.addEventListener('click', () => copyText(b.dataset.copy, '訂房編號')));
         hEl.querySelectorAll('.btn-edit-hotel').forEach((b) => b.addEventListener('click', () => openHotelModal(hotels.find(x => x.id === b.dataset.id))));
         hEl.querySelectorAll('.btn-del-hotel').forEach((b) => b.addEventListener('click', () => {
-          if (!confirm('刪除此住宿卡片？')) return;
-          state.trip.hotels = hotels.filter(x => x.id !== b.dataset.id);
-          saveTrip();
+          openConfirmModal('確定要刪除這筆住宿資訊嗎？', () => {
+            state.trip.hotels = hotels.filter(x => x.id !== b.dataset.id);
+            saveTrip();
+            showToast('已刪除住宿');
+          });
         }));
       }
 
       // 3. 交通票券整理
       const tEl = document.getElementById('tickets-list');
       if (tickets.length === 0) {
-        tEl.innerHTML = `<div class="sketch-card p-4 text-center text-xs text-inkLight">尚未整理交通票券</div>`;
+        tEl.innerHTML = `<div class="sketch-card p-5 text-center text-xs text-inkLight">尚無交通票券，點上方「＋ 新增票券」整理 JR Pass、地鐵券等！</div>`;
       } else {
-        const statusColor = { '已購買': '#6B9080', '待購買': '#E07A5F', '已使用': '#847163' };
+        const statusStyles = {
+          '已購買': 'color:#4E7A66; background:#EFF5F2;',
+          '待購買': 'color:#E07A5F; background:#FDF1ED;',
+          '已使用': 'color:#847163; background:#F3ECE0;'
+        };
         tEl.innerHTML = tickets.map((tk) => `
-          <div class="sketch-card p-3.5 border-l-[6px]" style="border-left-color: ${statusColor[tk.status] || '#5B85AA'}">
+          <div class="sketch-card p-3.5">
             <div class="flex items-start justify-between gap-2">
-              <div>
-                <div class="flex items-center gap-1.5 mb-0.5">
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full text-white" style="background:${statusColor[tk.status] || '#5B85AA'}">${esc(tk.status || '已購買')}</span>
-                  ${tk.useDate ? `<span class="font-hand text-xs text-inkLight">${esc(tk.useDate)}</span>` : ''}
+              <div class="min-w-0">
+                <div class="flex items-center flex-wrap gap-1.5 mb-1">
+                  <span class="stamp-badge" style="${statusStyles[tk.status] || statusStyles['已購買']}">${esc(tk.status || '已購買')}</span>
+                  ${tk.useDate ? `<span class="font-hand text-xs text-inkLight">📅 ${esc(tk.useDate)}</span>` : ''}
                 </div>
                 <h3 class="font-bold text-sm text-ink">${esc(tk.title)}</h3>
               </div>
-              <div class="flex gap-2 text-xs text-inkLight font-bold shrink-0">
+              <div class="flex items-center gap-2 text-xs text-inkLight font-bold shrink-0">
                 <button type="button" class="btn-edit-ticket hover:text-ink" data-id="${esc(tk.id)}">編輯</button>
                 <button type="button" class="btn-del-ticket hover:text-[#C44536]" data-id="${esc(tk.id)}">刪除</button>
               </div>
             </div>
-            ${tk.method ? `<p class="text-xs text-ink mt-1.5">🎟️ 取票方式：${esc(tk.method)}</p>` : ''}
-            ${tk.note ? `<p class="text-xs text-inkLight mt-1">${esc(tk.note)}</p>` : ''}
-            ${tk.link ? `<a href="${esc(tk.link)}" target="_blank" rel="noopener" class="inline-block mt-2 text-xs font-bold text-[#5B85AA] underline">🔗 開啟票券連結 / 官網 ↗</a>` : ''}
+            ${tk.method ? `<div class="text-xs text-ink mt-1.5">🎟️ 取票／使用：${esc(tk.method)}</div>` : ''}
+            ${tk.note ? `<p class="text-[11px] text-inkLight mt-1 whitespace-pre-line">${esc(tk.note)}</p>` : ''}
+            ${tk.link ? `
+              <div class="mt-2">
+                <a href="${esc(tk.link)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-xs font-bold text-[#5B85AA] hover:underline">
+                  🔗 開啟電子票／官網連結 ↗
+                </a>
+              </div>
+            ` : ''}
           </div>
         `).join('');
 
         tEl.querySelectorAll('.btn-edit-ticket').forEach((b) => b.addEventListener('click', () => openTicketModal(tickets.find(x => x.id === b.dataset.id))));
         tEl.querySelectorAll('.btn-del-ticket').forEach((b) => b.addEventListener('click', () => {
-          if (!confirm('刪除此交通票券？')) return;
-          state.trip.tickets = tickets.filter(x => x.id !== b.dataset.id);
-          saveTrip();
+          openConfirmModal('確定要刪除這張票券嗎？', () => {
+            state.trip.tickets = tickets.filter(x => x.id !== b.dataset.id);
+            saveTrip();
+            showToast('已刪除票券');
+          });
         }));
       }
     }
 
-    function openFlightModal(existing = null) {
-      openModal(existing ? '編輯航班' : '新增航班登機證', `
+    // 航班彈窗（支援班號／目的地自動搜尋帶入＋小日曆＋即時動態連結）
+    function openFlightModal(existing = null, prefill = null) {
+      const data = existing || prefill || {};
+      const isEdit = Boolean(existing);
+      const defaultDate = data.date || (state.trip?.startDate ? formatIsoSlash(state.trip.startDate) : '');
+
+      openModal(isEdit ? '編輯航班' : '新增航班登機證', `
         <form id="form-flight" class="space-y-3">
+          <!-- 🔍 航班快速自動搜尋帶入區 -->
+          <div class="sketch-card p-3 bg-[#EEF4F9] !border-[#5B85AA] space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-[#3F668A]">🔍 輸入航班編號或目的地自動帶入</label>
+              <span class="text-[10px] text-inkLight">免手動打航廈與時間</span>
+            </div>
+            <div class="flex gap-1.5">
+              <input id="flight-quick-search" type="text" class="sketch-input flex-1 !py-1.5 text-sm bg-white" placeholder="例如：JX802、BR198、成田、大阪..." value="${esc(data.flightNo || '')}" />
+              <button type="button" id="btn-flight-auto-lookup" class="sketch-btn px-3 bg-[#5B85AA] text-white text-xs font-bold shrink-0">自動帶入</button>
+            </div>
+            <!-- 熱門目的地一鍵篩選 -->
+            <div class="flex items-center gap-1 overflow-x-auto no-scrollbar pt-0.5">
+              ${['成田', '羽田', '大阪', '北海道', '沖繩', '福岡', '名古屋', '首爾'].map(city => `
+                <button type="button" data-city="${city}" class="btn-flight-city-chip shrink-0 px-2 py-0.5 rounded-full bg-white border border-[#B9CEE0] text-[11px] font-bold text-[#3F668A] hover:bg-[#DDEAF4]">${city}</button>
+              `).join('')}
+            </div>
+            <!-- 即時搜尋下拉選單 -->
+            <div id="flight-search-results" class="hidden max-h-44 overflow-y-auto space-y-1.5 pt-1"></div>
+            <!-- 搜尋結果提示＋Google即時查詢 -->
+            <div id="flight-lookup-feedback" class="hidden text-[11px] pt-1"></div>
+          </div>
+
           <div class="grid grid-cols-2 gap-2.5">
-            <div><label class="block text-xs font-bold text-inkLight mb-1">去/回程</label><input name="tag" class="sketch-input" value="${esc(existing?.tag || '去程')}" /></div>
-            <div><label class="block text-xs font-bold text-inkLight mb-1">日期</label><input name="date" class="sketch-input" value="${esc(existing?.date || '')}" placeholder="2026/04/10" /></div>
+            <div>
+              <label class="block text-xs font-bold text-inkLight mb-1">去/回程</label>
+              <select id="fl-tag" name="tag" class="sketch-input">
+                ${['去程', '回程', '轉機', '國內線'].map(t => `<option value="${t}" ${(data.tag || '去程') === t ? 'selected' : ''}>${t}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-inkLight mb-1">航班日期</label>
+              <div class="flex gap-1.5">
+                <input id="flight-date-input" name="date" class="sketch-input flex-1 !px-2.5 text-sm" value="${esc(defaultDate)}" placeholder="選取日期" />
+                <button type="button" id="btn-flight-cal" class="sketch-btn px-2.5 bg-[#FFFDF8] text-sm shrink-0">📅</button>
+              </div>
+            </div>
+          </div>
+          <div id="flight-cal-wrap" class="hidden"></div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div><label class="block text-xs font-bold text-inkLight mb-1">航空公司 *</label><input id="fl-airline" name="airline" required class="sketch-input" value="${esc(data.airline || '')}" placeholder="星宇航空" /></div>
+            <div><label class="block text-xs font-bold text-inkLight mb-1">航班編號 *</label><input id="fl-no" name="flightNo" required class="sketch-input uppercase" value="${esc(data.flightNo || '')}" placeholder="JX802" /></div>
+          </div>
+
+          <div class="flex items-end gap-2">
+            <div class="flex-1">
+              <label class="block text-xs font-bold text-inkLight mb-1">出發機場代碼</label>
+              <input id="fl-from-code" name="fromCode" list="airport-code-list" required class="sketch-input uppercase font-hand text-base" value="${esc(data.fromCode || 'TPE')}" placeholder="TPE" />
+            </div>
+            <button type="button" id="btn-swap-airports" class="sketch-btn mb-0.5 px-2.5 py-2 bg-[#FFFDF8] text-xs font-bold text-ink shrink-0" title="對調出發與抵達機場">⇄</button>
+            <div class="flex-1">
+              <label class="block text-xs font-bold text-inkLight mb-1">抵達機場代碼</label>
+              <input id="fl-to-code" name="toCode" list="airport-code-list" required class="sketch-input uppercase font-hand text-base" value="${esc(data.toCode || 'NRT')}" placeholder="NRT" />
+            </div>
+          </div>
+          <datalist id="airport-code-list">
+            ${Object.entries(AIRPORT_DIRECTORY).map(([code, info]) => `<option value="${code}">${code} — ${esc(info.city)} (${esc(info.name)})</option>`).join('')}
+          </datalist>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div><label class="block text-xs font-bold text-inkLight mb-1">出發航廈/說明</label><input id="fl-from-detail" name="fromDetail" class="sketch-input" value="${esc(data.fromDetail || '')}" placeholder="桃園 T1" /></div>
+            <div><label class="block text-xs font-bold text-inkLight mb-1">抵達航廈/說明</label><input id="fl-to-detail" name="toDetail" class="sketch-input" value="${esc(data.toDetail || '')}" placeholder="成田 T2" /></div>
           </div>
           <div class="grid grid-cols-2 gap-2.5">
-            <div><label class="block text-xs font-bold text-inkLight mb-1">航空公司</label><input name="airline" required class="sketch-input" value="${esc(existing?.airline || '')}" placeholder="星宇航空" /></div>
-            <div><label class="block text-xs font-bold text-inkLight mb-1">航班編號</label><input name="flightNo" required class="sketch-input" value="${esc(existing?.flightNo || '')}" placeholder="JX802" /></div>
+            <div><label class="block text-xs font-bold text-inkLight mb-1">起飛時間</label><input id="fl-dep-time" name="depTime" type="time" class="sketch-input" value="${esc(data.depTime || '08:30')}" /></div>
+            <div><label class="block text-xs font-bold text-inkLight mb-1">降落時間</label><input id="fl-arr-time" name="arrTime" type="time" class="sketch-input" value="${esc(data.arrTime || '12:40')}" /></div>
           </div>
-          <div class="grid grid-cols-2 gap-2.5">
-            <div><label class="block text-xs font-bold text-inkLight mb-1">出發機場代碼</label><input name="fromCode" required class="sketch-input uppercase" value="${esc(existing?.fromCode || 'TPE')}" /></div>
-            <div><label class="block text-xs font-bold text-inkLight mb-1">抵達機場代碼</label><input name="toCode" required class="sketch-input uppercase" value="${esc(existing?.toCode || 'NRT')}" /></div>
-          </div>
-          <div class="grid grid-cols-2 gap-2.5">
-            <div><label class="block text-xs font-bold text-inkLight mb-1">出發航廈/說明</label><input name="fromDetail" class="sketch-input" value="${esc(existing?.fromDetail || '')}" placeholder="桃園 T1" /></div>
-            <div><label class="block text-xs font-bold text-inkLight mb-1">抵達航廈/說明</label><input name="toDetail" class="sketch-input" value="${esc(existing?.toDetail || '')}" placeholder="成田 T2" /></div>
-          </div>
-          <div class="grid grid-cols-2 gap-2.5">
-            <div><label class="block text-xs font-bold text-inkLight mb-1">起飛時間</label><input name="depTime" type="time" class="sketch-input" value="${esc(existing?.depTime || '08:30')}" /></div>
-            <div><label class="block text-xs font-bold text-inkLight mb-1">降落時間</label><input name="arrTime" type="time" class="sketch-input" value="${esc(existing?.arrTime || '12:40')}" /></div>
-          </div>
-          <div><label class="block text-xs font-bold text-inkLight mb-1">訂位代號 (PNR)</label><input name="pnr" class="sketch-input uppercase" value="${esc(existing?.pnr || '')}" placeholder="ABC123" /></div>
-          <div><label class="block text-xs font-bold text-inkLight mb-1">行李/備註</label><textarea name="note" rows="2" class="sketch-input">${esc(existing?.note || '')}</textarea></div>
+          <div><label class="block text-xs font-bold text-inkLight mb-1">訂位代號 (PNR)</label><input name="pnr" class="sketch-input uppercase" value="${esc(data.pnr || '')}" placeholder="ABC123" /></div>
+          <div><label class="block text-xs font-bold text-inkLight mb-1">行李/備註</label><textarea name="note" rows="2" class="sketch-input" placeholder="例如：手提 7kg / 託運 23kg">${esc(data.note || '')}</textarea></div>
           <button type="submit" class="sketch-btn w-full py-2.5 bg-[#5B85AA] text-white font-bold text-sm">儲存航班</button>
         </form>
       `, (body) => {
+        const searchInput = body.querySelector('#flight-quick-search');
+        const resultsEl = body.querySelector('#flight-search-results');
+        const feedbackEl = body.querySelector('#flight-lookup-feedback');
+        const tagEl = body.querySelector('#fl-tag');
+        const airlineEl = body.querySelector('#fl-airline');
+        const noEl = body.querySelector('#fl-no');
+        const fromCodeEl = body.querySelector('#fl-from-code');
+        const toCodeEl = body.querySelector('#fl-to-code');
+        const fromDetailEl = body.querySelector('#fl-from-detail');
+        const toDetailEl = body.querySelector('#fl-to-detail');
+        const depTimeEl = body.querySelector('#fl-dep-time');
+        const arrTimeEl = body.querySelector('#fl-arr-time');
+        const dateInput = body.querySelector('#flight-date-input');
+
+        function showFeedback(html) {
+          feedbackEl.innerHTML = html;
+          feedbackEl.classList.remove('hidden');
+        }
+
+        function applyFlightSchedule(item) {
+          tagEl.value = item.tag;
+          airlineEl.value = item.airline;
+          noEl.value = item.no;
+          searchInput.value = item.no;
+          fromCodeEl.value = item.from;
+          toCodeEl.value = item.to;
+          fromDetailEl.value = item.fromDetail;
+          toDetailEl.value = item.toDetail;
+          depTimeEl.value = item.dep;
+          arrTimeEl.value = item.arr;
+          resultsEl.classList.add('hidden');
+          const liveUrl = getFlightLiveStatusUrl(item.no, dateInput.value);
+          showFeedback(`
+            <div class="flex items-center justify-between gap-2 bg-white/80 rounded-lg px-2.5 py-1.5 border border-[#6B9080]/50">
+              <span class="text-[#4E7A66] font-bold">✓ 已帶入 ${esc(item.airline)} ${esc(item.no)} 參考班表（時間可微調）</span>
+              <a href="${liveUrl}" target="_blank" rel="noopener" class="shrink-0 text-[#5B85AA] font-bold underline">查當日即時 ↗</a>
+            </div>
+          `);
+          showToast(`已自動帶入 ${item.airline} ${item.no}！`);
+        }
+
+        function renderFlightSuggestions(queryStr) {
+          const matches = searchFlightDirectory(queryStr);
+          if (!queryStr.trim()) {
+            resultsEl.classList.add('hidden');
+            return;
+          }
+          if (matches.length === 0) {
+            resultsEl.classList.add('hidden');
+            return;
+          }
+          resultsEl.classList.remove('hidden');
+          resultsEl.innerHTML = matches.map((m, idx) => `
+            <button type="button" data-idx="${idx}" class="btn-pick-flight w-full text-left px-2.5 py-2 rounded-xl bg-white border border-[#C6D8E8] hover:bg-[#FAF6EE] flex items-center justify-between gap-2 text-xs">
+              <div class="min-w-0">
+                <div class="font-bold text-ink">
+                  <span class="font-hand text-sm text-[#5B85AA] mr-1">${esc(m.no)}</span>
+                  <span>${esc(m.airline)}</span>
+                  <span class="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-[#F3ECE0] text-inkLight">${esc(m.tag)}</span>
+                </div>
+                <div class="text-[11px] text-inkLight truncate">${esc(m.from)} ${esc(m.fromDetail)} ➔ ${esc(m.to)} ${esc(m.toDetail)}</div>
+              </div>
+              <div class="font-hand text-xs font-bold text-[#5B85AA] shrink-0">${esc(m.dep)}-${esc(m.arr)}</div>
+            </button>
+          `).join('');
+
+          resultsEl.querySelectorAll('.btn-pick-flight').forEach((btn) => {
+            btn.addEventListener('click', () => applyFlightSchedule(matches[Number(btn.dataset.idx)]));
+          });
+        }
+
+        function runAutoLookup() {
+          const raw = searchInput.value.trim();
+          if (!raw) {
+            showToast('請輸入班號（如 JX802）或點選熱門目的地');
+            return;
+          }
+          const norm = normalizeFlightNo(raw);
+          const exact = FLIGHT_SCHEDULES.find((f) => f.no === norm);
+          if (exact) {
+            applyFlightSchedule(exact);
+            return;
+          }
+          const list = searchFlightDirectory(raw);
+          if (list.length === 1) {
+            applyFlightSchedule(list[0]);
+            return;
+          }
+          if (list.length > 1) {
+            renderFlightSuggestions(raw);
+            showFeedback(`<div class="text-[#3F668A] font-bold">找到 ${list.length} 筆相符航班，請點選上方列表直接帶入！</div>`);
+            return;
+          }
+          // 若不在內建熱門班表中，自動辨識航空公司代碼並提供 Google 即時班表查詢
+          const detectedAirline = detectAirlineByFlightNo(norm);
+          if (detectedAirline) {
+            airlineEl.value = detectedAirline;
+            noEl.value = norm;
+          } else if (/^[A-Z0-9]{2}\d{1,4}$/.test(norm)) {
+            noEl.value = norm;
+          }
+          const liveUrl = getFlightLiveStatusUrl(norm || raw, dateInput.value);
+          showFeedback(`
+            <div class="bg-white/90 rounded-lg p-2 border border-[#D4C5B3] space-y-1">
+              <div class="text-ink">${detectedAirline ? `✓ 已辨識航空公司：<strong>${esc(detectedAirline)}</strong>，但內建班表尚未收錄 ${esc(norm)} 的起降時刻。` : `內建熱門班表尚未收錄「${esc(raw)}」。`}</div>
+              <a href="${liveUrl}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-[#5B85AA] font-bold underline">
+                🌐 用 Google 立即查詢 ${esc(norm || raw)} 即時起降時刻 ↗
+              </a>
+            </div>
+          `);
+        }
+
+        searchInput.addEventListener('input', () => renderFlightSuggestions(searchInput.value));
+        searchInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); runAutoLookup(); }
+        });
+        body.querySelector('#btn-flight-auto-lookup').addEventListener('click', runAutoLookup);
+
+        body.querySelectorAll('.btn-flight-city-chip').forEach((chip) => {
+          chip.addEventListener('click', () => {
+            searchInput.value = chip.dataset.city;
+            renderFlightSuggestions(chip.dataset.city);
+          });
+        });
+
+        // 在班號欄直接輸入也能即時辨識航空公司
+        noEl.addEventListener('blur', () => {
+          const norm = normalizeFlightNo(noEl.value);
+          if (!norm) return;
+          const exact = FLIGHT_SCHEDULES.find(f => f.no === norm);
+          if (exact && !airlineEl.value.trim()) {
+            applyFlightSchedule(exact);
+          } else if (!airlineEl.value.trim()) {
+            const det = detectAirlineByFlightNo(norm);
+            if (det) airlineEl.value = det;
+          }
+        });
+
+        // 輸入機場代碼時自動補上機場中文名稱
+        fromCodeEl.addEventListener('change', () => {
+          const info = AIRPORT_DIRECTORY[fromCodeEl.value.trim().toUpperCase()];
+          if (info && !fromDetailEl.value.trim()) fromDetailEl.value = info.name;
+        });
+        toCodeEl.addEventListener('change', () => {
+          const info = AIRPORT_DIRECTORY[toCodeEl.value.trim().toUpperCase()];
+          if (info && !toDetailEl.value.trim()) toDetailEl.value = info.name;
+        });
+
+        // 對調出發與抵達機場
+        body.querySelector('#btn-swap-airports').addEventListener('click', () => {
+          [fromCodeEl.value, toCodeEl.value] = [toCodeEl.value, fromCodeEl.value];
+          [fromDetailEl.value, toDetailEl.value] = [toDetailEl.value, fromDetailEl.value];
+          tagEl.value = tagEl.value === '去程' ? '回程' : '去程';
+        });
+
+        const calWrap = body.querySelector('#flight-cal-wrap');
+        let mounted = false;
+        body.querySelector('#btn-flight-cal').addEventListener('click', () => {
+          calWrap.classList.toggle('hidden');
+          if (!mounted) {
+            mounted = true;
+            const parsed = tryParseRangeText(dateInput.value).start || state.trip?.startDate || '';
+            mountMiniCalendar(calWrap, {
+              mode: 'single',
+              start: parsed,
+              autoCloseOnSingle: true,
+              onChange: ({ start }) => { dateInput.value = formatIsoSlash(start); },
+              onClose: () => calWrap.classList.add('hidden')
+            });
+          }
+        });
+
         body.querySelector('#form-flight').addEventListener('submit', (e) => {
           e.preventDefault();
           const fd = new FormData(e.target);
           const item = {
-            id: existing?.id || uidGen('fl'),
+            id: isEdit ? existing.id : uidGen('fl'),
             tag: fd.get('tag').trim(),
             date: fd.get('date').trim(),
             airline: fd.get('airline').trim(),
-            flightNo: fd.get('flightNo').trim().toUpperCase(),
+            flightNo: normalizeFlightNo(fd.get('flightNo')),
             fromCode: fd.get('fromCode').trim().toUpperCase(),
             toCode: fd.get('toCode').trim().toUpperCase(),
             fromDetail: fd.get('fromDetail').trim(),
@@ -1700,23 +2878,29 @@
             note: fd.get('note').trim()
           };
           state.trip.flights = state.trip.flights || [];
-          if (existing) {
+          if (isEdit) {
             const i = state.trip.flights.findIndex(x => x.id === existing.id);
             state.trip.flights[i] = item;
           } else state.trip.flights.push(item);
           closeModal();
           saveTrip();
+          showToast(isEdit ? '已更新航班卡片' : '已新增航班卡片');
         });
       });
     }
 
+    // 住宿彈窗（含小日曆選入住／退房日期）
     function openHotelModal(existing = null) {
       openModal(existing ? '編輯住宿卡片' : '新增住宿卡片', `
         <form id="form-hotel" class="space-y-3">
           <div><label class="block text-xs font-bold text-inkLight mb-1">飯店名稱 *</label><input name="name" required class="sketch-input" value="${esc(existing?.name || '')}" /></div>
           <div class="grid grid-cols-2 gap-2.5">
-            <div><label class="block text-xs font-bold text-inkLight mb-1">Check-in</label><input name="checkIn" class="sketch-input" value="${esc(existing?.checkIn || '')}" placeholder="04/10 15:00" /></div>
-            <div><label class="block text-xs font-bold text-inkLight mb-1">Check-out</label><input name="checkOut" class="sketch-input" value="${esc(existing?.checkOut || '')}" placeholder="04/13 11:00" /></div>
+            <div><label class="block text-xs font-bold text-inkLight mb-1">Check-in</label><input id="hotel-in-input" name="checkIn" class="sketch-input" value="${esc(existing?.checkIn || '')}" placeholder="04/10 15:00" /></div>
+            <div><label class="block text-xs font-bold text-inkLight mb-1">Check-out</label><input id="hotel-out-input" name="checkOut" class="sketch-input" value="${esc(existing?.checkOut || '')}" placeholder="04/13 11:00" /></div>
+          </div>
+          <div>
+            <button type="button" id="btn-hotel-cal" class="text-xs font-bold text-kraftDark underline">📅 用小日曆選取入住～退房日期</button>
+            <div id="hotel-cal-wrap" class="hidden"></div>
           </div>
           <div><label class="block text-xs font-bold text-inkLight mb-1">飯店地址</label><input name="address" class="sketch-input" value="${esc(existing?.address || '')}" /></div>
           <div><label class="block text-xs font-bold text-inkLight mb-1">訂房編號</label><input name="bookingNo" class="sketch-input" value="${esc(existing?.bookingNo || '')}" /></div>
@@ -1724,6 +2908,33 @@
           <button type="submit" class="sketch-btn w-full py-2.5 bg-[#8C6B4F] text-white font-bold text-sm">儲存住宿</button>
         </form>
       `, (body) => {
+        const calWrap = body.querySelector('#hotel-cal-wrap');
+        const inInput = body.querySelector('#hotel-in-input');
+        const outInput = body.querySelector('#hotel-out-input');
+        let mounted = false;
+        body.querySelector('#btn-hotel-cal').addEventListener('click', () => {
+          calWrap.classList.toggle('hidden');
+          if (!mounted) {
+            mounted = true;
+            mountMiniCalendar(calWrap, {
+              mode: 'range',
+              start: state.trip?.startDate || '',
+              end: state.trip?.endDate || '',
+              onChange: ({ start, end }) => {
+                if (start) {
+                  const [, m, d] = start.split('-');
+                  inInput.value = `${m}/${d} 15:00`;
+                } else inInput.value = '';
+                if (end) {
+                  const [, m, d] = end.split('-');
+                  outInput.value = `${m}/${d} 11:00`;
+                } else outInput.value = '';
+              },
+              onClose: () => calWrap.classList.add('hidden')
+            });
+          }
+        });
+
         body.querySelector('#form-hotel').addEventListener('submit', (e) => {
           e.preventDefault();
           const fd = new FormData(e.target);
@@ -1747,12 +2958,19 @@
       });
     }
 
+    // 交通票券彈窗（含小日曆）
     function openTicketModal(existing = null) {
       openModal(existing ? '編輯交通票券' : '新增交通票券', `
         <form id="form-ticket" class="space-y-3">
           <div><label class="block text-xs font-bold text-inkLight mb-1">票券名稱 *</label><input name="title" required class="sketch-input" value="${esc(existing?.title || '')}" placeholder="例如：JR PASS、Skyliner" /></div>
           <div class="grid grid-cols-2 gap-2.5">
-            <div><label class="block text-xs font-bold text-inkLight mb-1">預計使用日期</label><input name="useDate" class="sketch-input" value="${esc(existing?.useDate || '')}" placeholder="04/11 - 04/12" /></div>
+            <div>
+              <label class="block text-xs font-bold text-inkLight mb-1">預計使用日期</label>
+              <div class="flex gap-1.5">
+                <input id="ticket-date-input" name="useDate" class="sketch-input flex-1 !px-2.5 text-sm" value="${esc(existing?.useDate || '')}" placeholder="04/11 - 04/12" />
+                <button type="button" id="btn-ticket-cal" class="sketch-btn px-2.5 bg-[#FFFDF8] text-sm shrink-0">📅</button>
+              </div>
+            </div>
             <div>
               <label class="block text-xs font-bold text-inkLight mb-1">狀態</label>
               <select name="status" class="sketch-input">
@@ -1760,12 +2978,36 @@
               </select>
             </div>
           </div>
+          <div id="ticket-cal-wrap" class="hidden"></div>
           <div><label class="block text-xs font-bold text-inkLight mb-1">取票 / 使用方式</label><input name="method" class="sketch-input" value="${esc(existing?.method || '')}" placeholder="例如：售票機掃 QR Code 換實體票" /></div>
           <div><label class="block text-xs font-bold text-inkLight mb-1">電子票連結 / 查詢網址（選填）</label><input name="link" type="url" class="sketch-input" value="${esc(existing?.link || '')}" placeholder="https://..." /></div>
           <div><label class="block text-xs font-bold text-inkLight mb-1">備註</label><textarea name="note" rows="2" class="sketch-input">${esc(existing?.note || '')}</textarea></div>
           <button type="submit" class="sketch-btn w-full py-2.5 bg-[#8C6B4F] text-white font-bold text-sm">儲存票券</button>
         </form>
       `, (body) => {
+        const calWrap = body.querySelector('#ticket-cal-wrap');
+        const dateInput = body.querySelector('#ticket-date-input');
+        let mounted = false;
+        body.querySelector('#btn-ticket-cal').addEventListener('click', () => {
+          calWrap.classList.toggle('hidden');
+          if (!mounted) {
+            mounted = true;
+            mountMiniCalendar(calWrap, {
+              mode: 'range',
+              start: state.trip?.startDate || '',
+              end: '',
+              onChange: ({ start, end }) => {
+                if (!start) { dateInput.value = ''; return; }
+                const [, sm, sd] = start.split('-');
+                if (!end || end === start) { dateInput.value = `${sm}/${sd}`; return; }
+                const [, em, ed] = end.split('-');
+                dateInput.value = `${sm}/${sd} - ${em}/${ed}`;
+              },
+              onClose: () => calWrap.classList.add('hidden')
+            });
+          }
+        });
+
         body.querySelector('#form-ticket').addEventListener('submit', (e) => {
           e.preventDefault();
           const fd = new FormData(e.target);
@@ -1866,7 +3108,6 @@
       bar.style.width = `${pct}%`;
       bar.style.backgroundColor = totalBase > limit && limit > 0 ? '#E07A5F' : '#6B9080';
 
-      // 雙幣別狀態顯示
       const toggle = document.getElementById('toggle-dual-currency');
       toggle.checked = Boolean(s.dualCurrencyEnabled);
       const rateBadge = document.getElementById('dual-rate-badge');
@@ -1883,7 +3124,6 @@
         foreignEq.classList.add('hidden');
       }
 
-      // 旅伴與結算
       const { balance, transfers } = calculateSettlements(expenses, s.companions, s);
       document.getElementById('companion-chips').innerHTML = s.companions.map((c) => {
         const net = Math.round(balance[c] || 0);
@@ -1912,7 +3152,6 @@
         `).join('');
       }
 
-      // 消費明細
       const listEl = document.getElementById('expenses-list');
       if (expenses.length === 0) {
         listEl.innerHTML = `<div class="sketch-card p-5 text-center text-xs text-inkLight">還沒有記帳紀錄，點「＋ 記一筆」開始記錄旅費！</div>`;
@@ -1955,14 +3194,12 @@
       }
     }
 
-    // 雙幣別即時開關
     document.getElementById('toggle-dual-currency').addEventListener('change', (e) => {
       state.trip.settings.dualCurrencyEnabled = e.target.checked;
       saveTrip();
       showToast(e.target.checked ? `已啟用雙幣別換算 (${state.trip.settings.foreignCurrency})` : '已切換為單一幣別模式');
     });
 
-    // 預算與匯率設定彈窗
     document.getElementById('btn-budget-settings').addEventListener('click', () => {
       const s = state.trip.settings;
       openModal('預算與雙幣別設定', `
@@ -2013,7 +3250,6 @@
       });
     });
 
-    // 管理旅伴名單
     document.getElementById('btn-manage-companions').addEventListener('click', () => {
       const renderList = (container) => {
         const list = state.trip.settings.companions;
@@ -2051,12 +3287,13 @@
       openModal('管理分帳旅伴名單', `<div id="comp-wrap"></div>`, (body) => renderList(body.querySelector('#comp-wrap')));
     });
 
-    // 新增 / 編輯消費彈窗
+    // 新增 / 編輯消費彈窗（含小日曆）
     function openExpenseModal(existing = null) {
       const s = state.trip.settings;
       const comps = s.companions;
       const defaultCurrency = existing?.currency || (s.dualCurrencyEnabled ? s.foreignCurrency : s.baseCurrency);
       const selectedSplit = existing?.splitWith || comps;
+      const defaultDate = existing?.date || `${pad2(new Date().getMonth() + 1)}/${pad2(new Date().getDate())}`;
 
       openModal(existing ? '編輯消費紀錄' : '記一筆旅費', `
         <form id="form-expense" class="space-y-3">
@@ -2080,11 +3317,25 @@
               </div>
             ` : `
               <div>
-                <label class="block text-xs font-bold text-inkLight mb-1">日期</label>
-                <input name="date" class="sketch-input" value="${esc(existing?.date || new Date().toLocaleDateString('zh-TW', {month:'2-digit', day:'2-digit'}))}" />
+                <label class="block text-xs font-bold text-inkLight mb-1">消費日期</label>
+                <div class="flex gap-1">
+                  <input id="exp-date-input" name="date" class="sketch-input flex-1 !px-2.5 text-sm" value="${esc(defaultDate)}" />
+                  <button type="button" id="btn-exp-cal" class="sketch-btn px-2.5 bg-[#FFFDF8] text-sm shrink-0">📅</button>
+                </div>
               </div>
             `}
           </div>
+
+          ${s.dualCurrencyEnabled ? `
+            <div>
+              <label class="block text-xs font-bold text-inkLight mb-1">消費日期</label>
+              <div class="flex gap-2">
+                <input id="exp-date-input" name="date" class="sketch-input flex-1" value="${esc(defaultDate)}" />
+                <button type="button" id="btn-exp-cal" class="sketch-btn px-3 bg-[#FFFDF8] text-base shrink-0">📅</button>
+              </div>
+            </div>
+          ` : ''}
+          <div id="exp-cal-wrap" class="hidden"></div>
 
           <div class="grid grid-cols-2 gap-2.5">
             <div>
@@ -2100,13 +3351,6 @@
               </select>
             </div>
           </div>
-
-          ${s.dualCurrencyEnabled ? `
-            <div>
-              <label class="block text-xs font-bold text-inkLight mb-1">消費日期</label>
-              <input name="date" class="sketch-input" value="${esc(existing?.date || new Date().toLocaleDateString('zh-TW', {month:'2-digit', day:'2-digit'}))}" />
-            </div>
-          ` : ''}
 
           <div>
             <label class="block text-xs font-bold text-inkLight mb-1.5">參與平分旅伴（可複選）</label>
@@ -2125,6 +3369,27 @@
           <button type="submit" class="sketch-btn w-full py-2.5 bg-[#8C6B4F] text-white font-bold text-sm">儲存記帳</button>
         </form>
       `, (body) => {
+        const calWrap = body.querySelector('#exp-cal-wrap');
+        const dateInput = body.querySelector('#exp-date-input');
+        let mounted = false;
+        body.querySelector('#btn-exp-cal').addEventListener('click', () => {
+          calWrap.classList.toggle('hidden');
+          if (!mounted) {
+            mounted = true;
+            mountMiniCalendar(calWrap, {
+              mode: 'single',
+              start: state.trip?.startDate || toIsoDate(new Date()),
+              autoCloseOnSingle: true,
+              onChange: ({ start }) => {
+                if (!start) { dateInput.value = ''; return; }
+                const [, m, d] = start.split('-');
+                dateInput.value = `${m}/${d}`;
+              },
+              onClose: () => calWrap.classList.add('hidden')
+            });
+          }
+        });
+
         body.querySelector('#form-expense').addEventListener('submit', (e) => {
           e.preventDefault();
           const fd = new FormData(e.target);
@@ -2275,34 +3540,86 @@
       showToast('已清除勾選項目');
     });
 
-    // ==================== 10. 行程本管理與旅伴共用代碼 ====================
+    // ==================== 10. 行程本管理與建立（整合小日曆選擇起訖日期） ====================
     function openCreateTripModal() {
+      let pickedStart = '';
+      let pickedEnd = '';
+
       openModal('建立全新空白手帳', `
         <form id="form-create-new-trip" class="space-y-3">
           <div>
             <label class="block text-xs font-bold text-inkLight mb-1">行程名稱 *</label>
             <input name="title" required class="sketch-input" placeholder="例如：京都五日自由行、沖繩自駕" />
           </div>
+
           <div>
-            <label class="block text-xs font-bold text-inkLight mb-1">日期區間（選填）</label>
-            <input name="dateRange" class="sketch-input" placeholder="例如：2026/05/01 - 05/05" />
+            <label class="block text-xs font-bold text-inkLight mb-1">日期區間（選填・點選小日曆自動算天數）</label>
+            <div class="flex gap-2">
+              <button type="button" id="btn-create-date-trigger" class="sketch-input flex-1 text-left flex items-center justify-between gap-2">
+                <span id="create-date-display" class="text-inkLight/80 text-sm">點此展開小日曆選擇出發與回程日期</span>
+                <span class="text-base shrink-0">📅</span>
+              </button>
+            </div>
+            <input type="hidden" id="create-date-range-hidden" name="dateRange" value="" />
+            <div id="create-trip-cal-wrap" class="hidden"></div>
           </div>
+
           <div>
             <label class="block text-xs font-bold text-inkLight mb-1">初始天數</label>
-            <input name="dayCount" type="number" min="1" max="30" value="3" class="sketch-input font-hand" />
+            <input id="create-day-count" name="dayCount" type="number" min="1" max="30" value="3" class="sketch-input font-hand" />
           </div>
+
           <button type="submit" class="sketch-btn w-full py-2.5 bg-[#8C6B4F] text-white font-bold text-sm">建立空白手帳</button>
         </form>
       `, (body) => {
+        const calWrap = body.querySelector('#create-trip-cal-wrap');
+        const displayEl = body.querySelector('#create-date-display');
+        const hiddenInput = body.querySelector('#create-date-range-hidden');
+        const dayCountInput = body.querySelector('#create-day-count');
+        let mounted = false;
+
+        body.querySelector('#btn-create-date-trigger').addEventListener('click', () => {
+          calWrap.classList.toggle('hidden');
+          if (!mounted) {
+            mounted = true;
+            mountMiniCalendar(calWrap, {
+              mode: 'range',
+              start: pickedStart,
+              end: pickedEnd,
+              onChange: ({ start, end, daysCount }) => {
+                pickedStart = start;
+                pickedEnd = end;
+                const text = formatDateRangeText(start, end);
+                hiddenInput.value = text;
+                if (text) {
+                  displayEl.textContent = text;
+                  displayEl.className = 'text-ink font-hand text-base font-bold';
+                  if (daysCount > 0) {
+                    dayCountInput.value = Math.min(30, daysCount);
+                  }
+                } else {
+                  displayEl.textContent = '點此展開小日曆選擇出發與回程日期';
+                  displayEl.className = 'text-inkLight/80 text-sm';
+                }
+              },
+              onClose: () => calWrap.classList.add('hidden')
+            });
+          }
+        });
+
         body.querySelector('#form-create-new-trip').addEventListener('submit', async (e) => {
           e.preventDefault();
           if (!state.user) return;
           const fd = new FormData(e.target);
           const title = fd.get('title').trim();
-          const dateRange = fd.get('dateRange').trim();
-          const dayCount = Number(fd.get('dayCount') || 1);
+          const dayCount = Math.max(1, Math.min(30, Number(fd.get('dayCount') || 1)));
+          let finalEnd = pickedEnd;
+          if (pickedStart && !finalEnd && dayCount > 1) {
+            finalEnd = addDaysIso(pickedStart, dayCount - 1);
+          }
+          const dateRange = pickedStart ? formatDateRangeText(pickedStart, finalEnd) : (fd.get('dateRange') || '').trim();
           const uName = state.user.displayName || state.user.email.split('@')[0];
-          const newTrip = createEmptyTrip(state.user.uid, uName, title, dateRange, dayCount);
+          const newTrip = createEmptyTrip(state.user.uid, uName, title, dateRange, dayCount, pickedStart, finalEnd);
           try {
             await setDoc(doc(db, 'trips', newTrip.id), newTrip);
             closeModal();
@@ -2350,19 +3667,34 @@
     document.getElementById('btn-open-trips').addEventListener('click', () => {
       const isCloud = state.mode === 'cloud';
       const cur = state.trip;
+      const parsedCur = cur ? {
+        start: cur.startDate || tryParseRangeText(cur.dateRange).start,
+        end: cur.endDate || tryParseRangeText(cur.dateRange).end
+      } : { start: '', end: '' };
+      let metaStart = parsedCur.start;
+      let metaEnd = parsedCur.end;
+
       openModal('行程手帳管理與共用', `
         <div class="space-y-4">
-          <!-- 編輯目前手帳資訊（僅在已有開啟手帳時顯示） -->
           ${cur ? `
             <form id="form-trip-meta" class="sketch-card p-3.5 space-y-2.5">
               <h4 class="text-xs font-bold text-kraftDark">目前手帳封面資訊</h4>
               <input name="title" required class="sketch-input" value="${esc(cur.title)}" placeholder="行程名稱" />
-              <input name="dateRange" class="sketch-input" value="${esc(cur.dateRange || '')}" placeholder="日期區間，例如：2026/04/10 - 04/13" />
+              <div>
+                <div class="flex gap-2">
+                  <input id="meta-daterange-input" name="dateRange" class="sketch-input flex-1" value="${esc(cur.dateRange || '')}" placeholder="日期區間（點右側小日曆選擇）" />
+                  <button type="button" id="btn-meta-cal" class="sketch-btn px-3 bg-[#FFFDF8] text-base shrink-0">📅</button>
+                </div>
+                <div id="meta-cal-wrap" class="hidden"></div>
+              </div>
+              <label class="flex items-center gap-2 text-xs text-inkLight cursor-pointer">
+                <input type="checkbox" id="chk-sync-day-dates" class="accent-[#6B9080]" checked />
+                <span>若選擇了出發日，同步更新每天的日期標示</span>
+              </label>
               <button type="submit" class="sketch-btn w-full py-2 bg-[#8C6B4F] text-white text-xs font-bold">更新封面</button>
             </form>
           ` : ''}
 
-          <!-- 共用邀請碼 -->
           ${isCloud ? `
             ${cur ? `
               <div class="sketch-card p-3.5 bg-[#EFF5F2]">
@@ -2375,7 +3707,6 @@
               </div>
             ` : ''}
 
-            <!-- 加入他人手帳 -->
             <form id="form-join-trip" class="sketch-card p-3.5 space-y-2">
               <h4 class="text-xs font-bold text-ink">🔑 輸入代碼加入旅伴的手帳</h4>
               <div class="flex gap-2">
@@ -2384,7 +3715,6 @@
               </div>
             </form>
 
-            <!-- 切換其他手帳 -->
             <div>
               <div class="flex items-center justify-between mb-2">
                 <h4 class="text-xs font-bold text-inkLight">我的所有手帳 (${state.tripsList.length})</h4>
@@ -2415,11 +3745,41 @@
       `, (body) => {
         const metaForm = body.querySelector('#form-trip-meta');
         if (metaForm) {
+          const calWrap = body.querySelector('#meta-cal-wrap');
+          const rangeInput = body.querySelector('#meta-daterange-input');
+          let mounted = false;
+
+          body.querySelector('#btn-meta-cal').addEventListener('click', () => {
+            calWrap.classList.toggle('hidden');
+            if (!mounted) {
+              mounted = true;
+              mountMiniCalendar(calWrap, {
+                mode: 'range',
+                start: metaStart,
+                end: metaEnd,
+                onChange: ({ start, end }) => {
+                  metaStart = start;
+                  metaEnd = end;
+                  rangeInput.value = formatDateRangeText(start, end);
+                },
+                onClose: () => calWrap.classList.add('hidden')
+              });
+            }
+          });
+
           metaForm.addEventListener('submit', (e) => {
             e.preventDefault();
             const fd = new FormData(e.target);
             state.trip.title = fd.get('title').trim();
             state.trip.dateRange = fd.get('dateRange').trim();
+            state.trip.startDate = metaStart || '';
+            state.trip.endDate = metaEnd || '';
+            const syncDays = body.querySelector('#chk-sync-day-dates')?.checked;
+            if (syncDays && metaStart && Array.isArray(state.trip.days)) {
+              state.trip.days.forEach((d, idx) => {
+                d.date = formatDayWithWeekday(addDaysIso(metaStart, idx));
+              });
+            }
             closeModal();
             saveTrip();
             showToast('已更新手帳封面');
@@ -2453,12 +3813,12 @@
       });
     });
 
-    // ==================== 11. 帳號與 TOTP 雙重認證設定面板 ====================
+    // ==================== 11. 帳號與安全設定面板 ====================
     document.getElementById('btn-open-account').addEventListener('click', () => {
       if (state.mode === 'demo') {
         openModal('本機試用模式', `
           <div class="space-y-3 text-sm">
-            <p class="text-inkLight text-xs leading-relaxed">您目前正在使用本機試用模式，資料僅存在此瀏覽器中。登入 Firebase 帳號後即可與旅伴雲端同步，並啟用電子郵件雙重認證 (2FA)。</p>
+            <p class="text-inkLight text-xs leading-relaxed">您目前正在使用本機試用模式，資料僅存在此瀏覽器中。登入 Firebase 帳號後即可與旅伴雲端同步，並管理多本旅遊手帳。</p>
             <button id="btn-demo-to-login" type="button" class="sketch-btn w-full py-2.5 bg-[#8C6B4F] text-white font-bold text-sm">前往登入 / 註冊帳號</button>
             <button id="btn-reset-demo" type="button" class="sketch-btn w-full py-2 bg-[#FFFDF8] text-[#C44536] font-bold text-xs">重設示範手帳資料</button>
           </div>
@@ -2479,12 +3839,10 @@
       }
 
       const user = state.user;
-      const enrolledFactors = multiFactor(user).enrolledFactors || [];
-      const totpFactor = enrolledFactors.find((f) => f.factorId === TotpMultiFactorGenerator.FACTOR_ID);
+      const isGoogle = user.providerData.some((p) => p.providerId === 'google.com');
 
-      openModal('帳號與雙重認證 (2FA)', `
+      openModal('帳號與驗證資訊', `
         <div class="space-y-4">
-          <!-- 使用者資訊 -->
           <div class="sketch-card p-3.5 flex items-center gap-3">
             <div class="w-11 h-11 rounded-full bg-[#C49A6C] border-[1.6px] border-[#5C4B3C] flex items-center justify-center text-white font-bold text-lg">
               ${esc((user.displayName || user.email || 'U')[0].toUpperCase())}
@@ -2493,119 +3851,35 @@
               <div class="font-bold text-sm text-ink truncate">${esc(user.displayName || '旅人')}</div>
               <div class="text-xs text-inkLight truncate">${esc(user.email)}</div>
               <div class="text-[11px] text-[#4E7A66] font-bold mt-0.5">
-                ${user.emailVerified ? '✓ 信箱已驗證' : '⚠️ 信箱未驗證'}
+                ${isGoogle ? '✓ Google 帳號已驗證' : '✓ 電子郵件驗證完成'}
               </div>
             </div>
           </div>
 
-          <!-- TOTP 雙重認證區 -->
-          <div class="sketch-card p-4 space-y-2.5">
-            <div class="flex items-center justify-between">
-              <h4 class="font-bold text-sm text-ink">🔐 驗證器雙重認證 (TOTP 2FA)</h4>
-              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${totpFactor ? 'bg-[#EFF5F2] text-[#4E7A66]' : 'bg-[#F3ECE0] text-inkLight'}">
-                ${totpFactor ? '已啟用' : '未綁定'}
-              </span>
+          <form id="form-update-profile" class="sketch-card p-3.5 space-y-2">
+            <label class="block text-xs font-bold text-inkLight">顯示暱稱</label>
+            <div class="flex gap-2">
+              <input name="displayName" required class="sketch-input flex-1" value="${esc(user.displayName || '')}" placeholder="輸入暱稱" />
+              <button type="submit" class="sketch-btn px-3.5 bg-[#8C6B4F] text-white text-xs font-bold shrink-0">更新</button>
             </div>
-            <p class="text-xs text-inkLight leading-relaxed">
-              支援 Google Authenticator、Authy、Apple 密碼等 TOTP 驗證器 App，登入時需輸入 6 位數動態驗證碼。
-            </p>
-
-            ${totpFactor ? `
-              <button id="btn-disable-totp" type="button" class="sketch-btn w-full py-2 bg-[#FDECE9] text-[#C44536] text-xs font-bold">解除綁定驗證器 2FA</button>
-            ` : `
-              <button id="btn-start-totp" type="button" class="sketch-btn w-full py-2.5 bg-[#5B85AA] text-white text-xs font-bold">開始設定驗證器 App 2FA</button>
-            `}
-
-            <!-- 綁定流程區塊 -->
-            <div id="totp-enroll-area" class="hidden pt-3 dashed-divider space-y-3">
-              <p class="text-xs font-bold text-ink text-center">1. 用驗證器 App 掃描下方 QR Code</p>
-              <div id="totp-qrcode-box" class="flex justify-center bg-white p-3 rounded-xl border border-[#D4C5B3] w-fit mx-auto"></div>
-              <div class="text-center">
-                <p class="text-[11px] text-inkLight">無法掃描？點此複製手動密鑰：</p>
-                <button type="button" id="btn-copy-totp-secret" class="mt-1 font-hand text-xs bg-[#FAF6EE] px-2.5 py-1 rounded-lg border border-dashed border-[#8C6B4F] break-all"></button>
-              </div>
-              <form id="form-confirm-totp" class="space-y-2">
-                <label class="block text-xs font-bold text-ink text-center">2. 輸入驗證器顯示的 6 位數驗證碼</label>
-                <input id="totp-enroll-code" type="text" inputmode="numeric" maxlength="6" required class="sketch-input text-center font-hand text-xl tracking-[0.35em]" placeholder="000000" />
-                <button type="submit" class="sketch-btn w-full py-2 bg-[#6B9080] text-white text-xs font-bold">確認完成 2FA 綁定</button>
-              </form>
-            </div>
-            <div id="totp-msg" class="hidden text-xs p-2.5 rounded-xl"></div>
-          </div>
+          </form>
 
           <button id="btn-logout" type="button" class="sketch-btn w-full py-2.5 bg-[#FFFDF8] text-[#C44536] font-bold text-sm">登出帳號</button>
         </div>
       `, (body) => {
-        const msgBox = body.querySelector('#totp-msg');
-        const showTotpMsg = (text, isErr = false) => {
-          msgBox.textContent = text;
-          msgBox.className = `text-xs p-2.5 rounded-xl border ${isErr ? 'bg-[#FDECE9] text-[#C44536] border-[#E07A5F]' : 'bg-[#EFF5F2] text-[#4E7A66] border-[#6B9080]'}`;
-        };
-
-        let pendingSecret = null;
-
-        const startBtn = body.querySelector('#btn-start-totp');
-        if (startBtn) {
-          startBtn.addEventListener('click', async () => {
-            startBtn.disabled = true;
-            startBtn.textContent = '產生金鑰中...';
-            try {
-              const session = await multiFactor(user).getSession();
-              pendingSecret = await TotpMultiFactorGenerator.generateSecret(session);
-              const uri = pendingSecret.generateQrCodeUrl(user.email, '旅日手帳 TabiNote');
-
-              body.querySelector('#totp-enroll-area').classList.remove('hidden');
-              const qrBox = body.querySelector('#totp-qrcode-box');
-              qrBox.innerHTML = '';
-              new QRCode(qrBox, { text: uri, width: 168, height: 168 });
-
-              const secretBtn = body.querySelector('#btn-copy-totp-secret');
-              secretBtn.textContent = pendingSecret.secretKey;
-              secretBtn.onclick = () => copyText(pendingSecret.secretKey, '2FA 密鑰');
-              startBtn.classList.add('hidden');
-            } catch (err) {
-              console.error(err);
-              startBtn.disabled = false;
-              startBtn.textContent = '開始設定驗證器 App 2FA';
-              if (err.code === 'auth/operation-not-allowed' || err.code === 'auth/unverified-email') {
-                showTotpMsg('提醒：啟用 Firebase TOTP 雙重認證需先至 Firebase Console → Authentication → Settings → Multi-factor authentication 開啟「TOTP」並啟用 Identity Platform。', true);
-              } else {
-                showTotpMsg(mapAuthError(err), true);
-              }
-            }
-          });
-        }
-
-        const confirmForm = body.querySelector('#form-confirm-totp');
-        if (confirmForm) {
-          confirmForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            if (!pendingSecret) return;
-            const code = body.querySelector('#totp-enroll-code').value.trim();
-            try {
-              const assertion = TotpMultiFactorGenerator.assertionForEnrollment(pendingSecret, code);
-              await multiFactor(user).enroll(assertion, '驗證器 App');
-              closeModal();
-              showToast('🎉 已成功啟用雙重認證 (2FA)！');
-            } catch (err) {
-              showTotpMsg(mapAuthError(err), true);
-            }
-          });
-        }
-
-        const disableBtn = body.querySelector('#btn-disable-totp');
-        if (disableBtn && totpFactor) {
-          disableBtn.addEventListener('click', async () => {
-            if (!confirm('確定要解除綁定驗證器雙重認證嗎？')) return;
-            try {
-              await multiFactor(user).unenroll(totpFactor);
-              closeModal();
-              showToast('已解除雙重認證');
-            } catch (err) {
-              showTotpMsg(mapAuthError(err), true);
-            }
-          });
-        }
+        body.querySelector('#form-update-profile').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const newName = new FormData(e.target).get('displayName').trim();
+          if (!newName) return;
+          try {
+            await updateProfile(user, { displayName: newName });
+            document.getElementById('header-user-avatar').textContent = newName[0].toUpperCase();
+            closeModal();
+            showToast('已更新顯示暱稱');
+          } catch (err) {
+            showToast(mapAuthError(err));
+          }
+        });
 
         body.querySelector('#btn-logout').addEventListener('click', async () => {
           closeModal();
@@ -2615,6 +3889,743 @@
         });
       });
     });
+
+    // ==================== 12. 日系手帳風行程圖片生成器 (純 Canvas 高解析匯出) ====================
+    const IMAGE_THEMES = {
+      cream:  { name: '經典米紙', paper: '#FAF6EE', dot: '#DFD3C3', card: '#FFFDF8', border: '#6D5849', shadow: '#E5DAC8', accent: '#8C6B4F', tape: '#E9C46A', softBg: '#F4ECE0' },
+      sakura: { name: '櫻花粉紙', paper: '#FDF6F6', dot: '#EAD3D7', card: '#FFFCFC', border: '#7A545E', shadow: '#EBD9DD', accent: '#C96F84', tape: '#F2B8C6', softBg: '#F9ECEF' },
+      matcha: { name: '抹茶淡綠', paper: '#F4F8F4', dot: '#CFE0D3', card: '#FCFFFC', border: '#4F6B5D', shadow: '#D6E4D9', accent: '#6B9080', tape: '#A7C4B5', softBg: '#EBF3ED' },
+      denim:  { name: '晴空牛仔', paper: '#F3F7FA', dot: '#CDDCE8', card: '#FCFDFE', border: '#4B637A', shadow: '#D5E1EC', accent: '#5B85AA', tape: '#9CC0DC', softBg: '#E9F1F7' }
+    };
+
+    function drawRoundedRectPath(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + w, y, x + w, y + h, radius);
+      ctx.arcTo(x + w, y + h, x, y + h, radius);
+      ctx.arcTo(x, y + h, x, y, radius);
+      ctx.arcTo(x, y, x + w, y, radius);
+      ctx.closePath();
+    }
+
+    function drawCanvasWashiTape(ctx, cx, y, w, h, color, angleRad = -0.03) {
+      ctx.save();
+      ctx.translate(cx, y);
+      ctx.rotate(angleRad);
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = color;
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(-w / 2 + 1, -h / 2);
+      ctx.lineTo(-w / 2 + 1, h / 2);
+      ctx.moveTo(w / 2 - 1, -h / 2);
+      ctx.lineTo(w / 2 - 1, h / 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 支援中文／日文與英文混排的自動換行工具
+    function wrapCanvasText(ctx, text, maxWidth) {
+      const raw = String(text || '').replace(/\r/g, '');
+      if (!raw) return [];
+      const paragraphs = raw.split('\n');
+      const lines = [];
+      paragraphs.forEach((para) => {
+        if (!para) { lines.push(''); return; }
+        let line = '';
+        for (const ch of Array.from(para)) {
+          const test = line + ch;
+          if (ctx.measureText(test).width > maxWidth && line.length > 0) {
+            lines.push(line);
+            line = ch;
+          } else {
+            line = test;
+          }
+        }
+        if (line) lines.push(line);
+      });
+      return lines;
+    }
+
+    async function buildItineraryImageCanvas(options = {}) {
+      if (!state.trip) return null;
+      try { await document.fonts.ready; } catch (_) {}
+
+      const scope = options.scope || 'day';          // 'day' | 'all'
+      const theme = IMAGE_THEMES[options.theme] || IMAGE_THEMES.cream;
+      const includeDetails = options.includeDetails !== false;
+      const includeBookings = Boolean(options.includeBookings);
+
+      const allDays = state.trip.days || [];
+      const targetDays = scope === 'all'
+        ? allDays.map((d, idx) => ({ day: d, dayNum: idx + 1 }))
+        : [{ day: allDays[state.activeDayIndex] || allDays[0], dayNum: state.activeDayIndex + 1 }].filter(x => x.day);
+
+      const flights = includeBookings ? (state.trip.flights || []) : [];
+      const hotels = includeBookings ? (state.trip.hotels || []) : [];
+
+      const W = 780;
+      const PAD_X = 36;
+      const CONTENT_W = W - PAD_X * 2;
+      const CARD_X = PAD_X + 58;
+      const CARD_W = W - PAD_X - CARD_X;
+      const FONT_SANS = '"Zen Maru Gothic", -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif';
+      const FONT_HAND = '"Patrick Hand", "Zen Maru Gothic", sans-serif';
+
+      // 先建立量測用畫布計算完整版面與高度
+      const measureCanvas = document.createElement('canvas');
+      const mctx = measureCanvas.getContext('2d');
+
+      const totalStops = targetDays.reduce((acc, d) => acc + (d.day.items || []).length, 0);
+
+      // 1. 標題區高度估算
+      mctx.font = `700 32px ${FONT_SANS}`;
+      const titleLines = wrapCanvasText(mctx, state.trip.title || '我的旅遊手帳', CONTENT_W - 60);
+      const headerCardH = 74 + titleLines.length * 40 + 44;
+
+      // 2. 機酒摘要卡高度估算
+      let bookingCardH = 0;
+      const bookingRows = [];
+      if (flights.length > 0 || hotels.length > 0) {
+        flights.forEach((fl) => {
+          bookingRows.push({
+            icon: '✈️',
+            label: `${fl.tag || '航班'} ${fl.date || ''}`.trim(),
+            text: `${fl.airline || ''} ${fl.flightNo || ''} · ${fl.fromCode || ''} ${fl.depTime || ''} ➔ ${fl.toCode || ''} ${fl.arrTime || ''}`.trim()
+          });
+        });
+        hotels.forEach((ht) => {
+          bookingRows.push({
+            icon: '🏨',
+            label: '住宿',
+            text: `${ht.name || ''}${ht.checkIn ? `（${ht.checkIn}${ht.checkOut ? ` - ${ht.checkOut}` : ''}）` : ''}`
+          });
+        });
+        mctx.font = `500 16px ${FONT_SANS}`;
+        bookingCardH = 54;
+        bookingRows.forEach((r) => {
+          r.lines = wrapCanvasText(mctx, `${r.icon} [${r.label}] ${r.text}`, CONTENT_W - 44);
+          bookingCardH += r.lines.length * 24 + 8;
+        });
+        bookingCardH += 14;
+      }
+
+      // 3. 每天與每張行程卡片精準排版量測
+      const dayLayouts = targetDays.map(({ day, dayNum }) => {
+        const items = day.items || [];
+        const itemLayouts = items.map((item, idx) => {
+          mctx.font = `700 20px ${FONT_SANS}`;
+          const itemTitleLines = wrapCanvasText(mctx, item.title || '未命名行程', CARD_W - 40);
+
+          let locLines = [];
+          if (includeDetails && item.location) {
+            mctx.font = `700 15px ${FONT_SANS}`;
+            locLines = wrapCanvasText(mctx, `📍 ${item.location}`, CARD_W - 40);
+          }
+
+          let noteLines = [];
+          if (includeDetails && item.note) {
+            mctx.font = `400 14.5px ${FONT_SANS}`;
+            noteLines = wrapCanvasText(mctx, item.note, CARD_W - 60);
+          }
+
+          let h = 24; // top padding
+          h += 28;    // top meta row (time + duration + category stamp)
+          h += 8 + itemTitleLines.length * 27;
+          if (locLines.length > 0) h += 8 + locLines.length * 21;
+          if (noteLines.length > 0) h += 10 + (noteLines.length * 21 + 18);
+          h += 18;    // bottom padding
+
+          return { item, order: idx + 1, itemTitleLines, locLines, noteLines, height: h };
+        });
+
+        let dayH = 58; // day banner
+        if (itemLayouts.length === 0) {
+          dayH += 82;
+        } else {
+          itemLayouts.forEach((il) => { dayH += il.height + 18; });
+        }
+        return { day, dayNum, itemLayouts, height: dayH };
+      });
+
+      // 計算總高度
+      let totalH = 44 + headerCardH + 26;
+      if (bookingCardH > 0) totalH += bookingCardH + 26;
+      dayLayouts.forEach((dl) => { totalH += dl.height + 16; });
+      totalH += 76; // 底部頁尾戳章
+
+      // 避免在 iOS Safari 超過單一 Canvas 最大像素上限 (~16.7MP)
+      const maxPixels = 14000000;
+      const dpr = Math.min(2, Math.max(1, Math.sqrt(maxPixels / (W * totalH))));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(totalH * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      // ===== 繪製背景：日系點陣手帳紙 =====
+      ctx.fillStyle = theme.paper;
+      ctx.fillRect(0, 0, W, totalH);
+
+      ctx.fillStyle = theme.dot;
+      for (let gx = 20; gx < W; gx += 22) {
+        for (let gy = 20; gy < totalH; gy += 22) {
+          ctx.beginPath();
+          ctx.arc(gx, gy, 1.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 外框虛線手帳縫線
+      ctx.save();
+      drawRoundedRectPath(ctx, 14, 14, W - 28, totalH - 28, 22);
+      ctx.strokeStyle = theme.border;
+      ctx.globalAlpha = 0.25;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 6]);
+      ctx.stroke();
+      ctx.restore();
+
+      let curY = 44;
+
+      // ===== 繪製封面標題卡 =====
+      ctx.fillStyle = theme.shadow;
+      drawRoundedRectPath(ctx, PAD_X + 5, curY + 5, CONTENT_W, headerCardH, 20);
+      ctx.fill();
+
+      ctx.fillStyle = theme.card;
+      drawRoundedRectPath(ctx, PAD_X, curY, CONTENT_W, headerCardH, 20);
+      ctx.fill();
+      ctx.strokeStyle = theme.border;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      // 紙膠帶裝飾
+      drawCanvasWashiTape(ctx, W / 2, curY, 118, 24, theme.tape, -0.025);
+
+      // 頂部小標記
+      ctx.fillStyle = theme.accent;
+      ctx.font = `700 13px ${FONT_SANS}`;
+      ctx.textAlign = 'center';
+      ctx.fillText('✦  TABINOTE TRAVEL JOURNAL  ✦', W / 2, curY + 38);
+
+      // 行程主標題
+      ctx.fillStyle = '#4A3B32';
+      ctx.font = `700 32px ${FONT_SANS}`;
+      let titleY = curY + 78;
+      titleLines.forEach((line) => {
+        ctx.fillText(line, W / 2, titleY);
+        titleY += 40;
+      });
+
+      // 日期與統計資訊列
+      const subParts = [];
+      if (state.trip.dateRange) subParts.push(`📅 ${state.trip.dateRange}`);
+      subParts.push(scope === 'all' ? `🗓️ 共 ${targetDays.length} 天・${totalStops} 個行程` : `🗓️ Day ${targetDays[0]?.dayNum || 1}・${totalStops} 個行程`);
+      const subText = subParts.join('    |    ');
+
+      ctx.font = `700 15px ${FONT_SANS}`;
+      const subW = Math.min(CONTENT_W - 40, ctx.measureText(subText).width + 36);
+      const pillY = curY + headerCardH - 42;
+      ctx.fillStyle = theme.softBg;
+      drawRoundedRectPath(ctx, W / 2 - subW / 2, pillY, subW, 30, 15);
+      ctx.fill();
+      ctx.strokeStyle = theme.dot;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.fillStyle = '#6D5849';
+      ctx.fillText(subText, W / 2, pillY + 20);
+      ctx.textAlign = 'left';
+
+      curY += headerCardH + 26;
+
+      // ===== 繪製航班與住宿摘要卡（選配） =====
+      if (bookingCardH > 0) {
+        ctx.fillStyle = theme.shadow;
+        drawRoundedRectPath(ctx, PAD_X + 4, curY + 4, CONTENT_W, bookingCardH, 18);
+        ctx.fill();
+
+        ctx.fillStyle = theme.card;
+        drawRoundedRectPath(ctx, PAD_X, curY, CONTENT_W, bookingCardH, 18);
+        ctx.fill();
+        ctx.strokeStyle = theme.border;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        drawCanvasWashiTape(ctx, PAD_X + 78, curY, 76, 18, '#5B85AA', -0.04);
+
+        ctx.fillStyle = '#4A3B32';
+        ctx.font = `700 16px ${FONT_SANS}`;
+        ctx.fillText('🎫 航班與住宿重點資訊', PAD_X + 20, curY + 34);
+
+        ctx.save();
+        ctx.strokeStyle = theme.dot;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(PAD_X + 18, curY + 45);
+        ctx.lineTo(PAD_X + CONTENT_W - 18, curY + 45);
+        ctx.stroke();
+        ctx.restore();
+
+        let by = curY + 69;
+        ctx.font = `500 15.5px ${FONT_SANS}`;
+        ctx.fillStyle = '#5C4B3C';
+        bookingRows.forEach((r) => {
+          r.lines.forEach((line) => {
+            ctx.fillText(line, PAD_X + 22, by);
+            by += 24;
+          });
+          by += 8;
+        });
+
+        curY += bookingCardH + 26;
+      }
+
+      // ===== 繪製每日時間軸與行程卡片 =====
+      dayLayouts.forEach(({ day, dayNum, itemLayouts }) => {
+        // Day 標題標籤橫幅
+        const badgeText = `DAY ${dayNum}`;
+        ctx.fillStyle = theme.accent;
+        drawRoundedRectPath(ctx, PAD_X, curY, 84, 34, 12);
+        ctx.fill();
+        ctx.strokeStyle = '#4A3B32';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `700 18px ${FONT_HAND}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(badgeText, PAD_X + 42, curY + 23);
+        ctx.textAlign = 'left';
+
+        let nextX = PAD_X + 96;
+        if (day.date) {
+          ctx.fillStyle = '#847163';
+          ctx.font = `700 16px ${FONT_HAND}`;
+          ctx.fillText(day.date, nextX, curY + 23);
+          nextX += ctx.measureText(day.date).width + 14;
+        }
+
+        ctx.fillStyle = '#4A3B32';
+        ctx.font = `700 20px ${FONT_SANS}`;
+        const dayTitle = day.title || '';
+        const maxDayTitleW = W - PAD_X - nextX;
+        let clippedDayTitle = dayTitle;
+        while (ctx.measureText(clippedDayTitle).width > maxDayTitleW && clippedDayTitle.length > 1) {
+          clippedDayTitle = clippedDayTitle.slice(0, -1);
+        }
+        if (clippedDayTitle !== dayTitle) clippedDayTitle += '…';
+        ctx.fillText(clippedDayTitle, nextX, curY + 24);
+
+        // 標題下方虛線
+        ctx.save();
+        ctx.strokeStyle = theme.dot;
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.moveTo(PAD_X, curY + 46);
+        ctx.lineTo(W - PAD_X, curY + 46);
+        ctx.stroke();
+        ctx.restore();
+
+        curY += 58;
+
+        if (itemLayouts.length === 0) {
+          ctx.fillStyle = theme.card;
+          drawRoundedRectPath(ctx, PAD_X, curY, CONTENT_W, 64, 16);
+          ctx.fill();
+          ctx.strokeStyle = theme.dot;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.fillStyle = '#847163';
+          ctx.font = `500 15px ${FONT_SANS}`;
+          ctx.textAlign = 'center';
+          ctx.fillText('🍃 自由散步時間（尚未安排行程）', W / 2, curY + 38);
+          ctx.textAlign = 'left';
+          curY += 82;
+        } else {
+          // 預先畫出左側貫穿時間軸的虛線
+          const axisX = PAD_X + 24;
+          const firstNodeY = curY + 32;
+          let accH = 0;
+          itemLayouts.forEach((il, idx) => {
+            if (idx < itemLayouts.length - 1) accH += il.height + 18;
+          });
+          if (itemLayouts.length > 1) {
+            ctx.save();
+            ctx.strokeStyle = '#C4A88B';
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([6, 6]);
+            ctx.beginPath();
+            ctx.moveTo(axisX, firstNodeY);
+            ctx.lineTo(axisX, firstNodeY + accH);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          itemLayouts.forEach((il) => {
+            const { item, order, itemTitleLines, locLines, noteLines, height } = il;
+            const cat = CATEGORIES[item.category] || CATEGORIES.spot;
+
+            // 左側編號節點圓圈
+            const nodeY = curY + 32;
+            ctx.beginPath();
+            ctx.arc(axisX, nodeY, 16, 0, Math.PI * 2);
+            ctx.fillStyle = cat.color;
+            ctx.fill();
+            ctx.strokeStyle = '#4A3B32';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = `700 16px ${FONT_HAND}`;
+            ctx.textAlign = 'center';
+            ctx.fillText(String(order), axisX, nodeY + 6);
+            ctx.textAlign = 'left';
+
+            // 右側行程卡片陰影＋本體
+            ctx.fillStyle = theme.shadow;
+            drawRoundedRectPath(ctx, CARD_X + 4, curY + 4, CARD_W, height, 16);
+            ctx.fill();
+
+            ctx.fillStyle = theme.card;
+            drawRoundedRectPath(ctx, CARD_X, curY, CARD_W, height, 16);
+            ctx.fill();
+            ctx.strokeStyle = theme.border;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // 卡片上方迷你紙膠帶
+            drawCanvasWashiTape(ctx, CARD_X + CARD_W / 2, curY, 64, 14, cat.tape, (order % 2 === 0 ? 0.03 : -0.03));
+
+            // 頂部資訊列：時間、停留、分類印章、完成狀態
+            let rx = CARD_X + 18;
+            const metaY = curY + 24;
+
+            if (item.time) {
+              ctx.font = `700 16px ${FONT_HAND}`;
+              const tw = ctx.measureText(item.time).width + 18;
+              ctx.fillStyle = theme.softBg;
+              drawRoundedRectPath(ctx, rx, metaY, tw, 26, 8);
+              ctx.fill();
+              ctx.strokeStyle = theme.dot;
+              ctx.lineWidth = 1.4;
+              ctx.stroke();
+              ctx.fillStyle = '#4A3B32';
+              ctx.fillText(item.time, rx + 9, metaY + 19);
+              rx += tw + 10;
+            }
+
+            if (item.duration) {
+              ctx.font = `500 13.5px ${FONT_SANS}`;
+              const durText = `⏱ ${item.duration}`;
+              ctx.fillStyle = '#847163';
+              ctx.fillText(durText, rx, metaY + 18);
+              rx += ctx.measureText(durText).width + 10;
+            }
+
+            // 分類郵票印章
+            ctx.font = `700 13px ${FONT_SANS}`;
+            const catText = `${cat.icon} ${cat.label}`;
+            const cw = ctx.measureText(catText).width + 20;
+            ctx.fillStyle = cat.bg;
+            drawRoundedRectPath(ctx, rx, metaY + 1, cw, 24, 12);
+            ctx.fill();
+            ctx.save();
+            ctx.strokeStyle = cat.color;
+            ctx.lineWidth = 1.4;
+            ctx.setLineDash([4, 2.5]);
+            ctx.stroke();
+            ctx.restore();
+            ctx.fillStyle = cat.color;
+            ctx.fillText(catText, rx + 10, metaY + 18);
+
+            if (item.done) {
+              ctx.font = `700 12.5px ${FONT_SANS}`;
+              const doneText = '✓ 已造訪';
+              const dw = ctx.measureText(doneText).width + 14;
+              const dx = CARD_X + CARD_W - 18 - dw;
+              ctx.fillStyle = '#EFF5F2';
+              drawRoundedRectPath(ctx, dx, metaY + 2, dw, 22, 11);
+              ctx.fill();
+              ctx.fillStyle = '#4E7A66';
+              ctx.fillText(doneText, dx + 7, metaY + 17);
+            }
+
+            // 行程標題
+            let innerY = metaY + 34;
+            ctx.fillStyle = item.done ? '#847163' : '#4A3B32';
+            ctx.font = `700 20px ${FONT_SANS}`;
+            itemTitleLines.forEach((line) => {
+              innerY += 22;
+              ctx.fillText(line, CARD_X + 18, innerY);
+              innerY += 5;
+            });
+
+            // 地點
+            if (locLines.length > 0) {
+              innerY += 6;
+              ctx.fillStyle = '#5B85AA';
+              ctx.font = `700 15px ${FONT_SANS}`;
+              locLines.forEach((line) => {
+                innerY += 17;
+                ctx.fillText(line, CARD_X + 18, innerY);
+                innerY += 4;
+              });
+            }
+
+            // 手寫備註盒
+            if (noteLines.length > 0) {
+              innerY += 10;
+              const noteBoxH = noteLines.length * 21 + 16;
+              ctx.fillStyle = theme.paper;
+              drawRoundedRectPath(ctx, CARD_X + 18, innerY, CARD_W - 36, noteBoxH, 10);
+              ctx.fill();
+              ctx.save();
+              ctx.strokeStyle = theme.dot;
+              ctx.lineWidth = 1.4;
+              ctx.setLineDash([4, 4]);
+              ctx.stroke();
+              ctx.restore();
+
+              ctx.fillStyle = '#6D5849';
+              ctx.font = `400 14.5px ${FONT_SANS}`;
+              let ny = innerY + 22;
+              noteLines.forEach((line) => {
+                ctx.fillText(line, CARD_X + 28, ny);
+                ny += 21;
+              });
+            }
+
+            curY += height + 18;
+          });
+        }
+
+        curY += 16;
+      });
+
+      // ===== 底部手帳頁尾印記 =====
+      const footY = totalH - 44;
+      ctx.save();
+      ctx.strokeStyle = theme.dot;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(PAD_X, footY - 18);
+      ctx.lineTo(W - PAD_X, footY - 18);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#847163';
+      ctx.font = `700 14px ${FONT_SANS}`;
+      ctx.fillText('📒 旅日手帳 TabiNote · 專屬行程卡', PAD_X, footY + 6);
+
+      ctx.textAlign = 'right';
+      ctx.font = `700 14px ${FONT_HAND}`;
+      const stampRight = state.mode === 'cloud' && state.trip.shareCode
+        ? `CODE: ${state.trip.shareCode}  ·  ${formatIsoSlash(toIsoDate(new Date()))}`
+        : formatIsoSlash(toIsoDate(new Date()));
+      ctx.fillText(stampRight, W - PAD_X, footY + 6);
+      ctx.textAlign = 'left';
+
+      return canvas;
+    }
+
+    function openExportImageModal() {
+      if (!state.trip) {
+        showToast('請先建立或開啟一本手帳喔！');
+        return;
+      }
+
+      const dayCount = (state.trip.days || []).length;
+      const curDayNum = state.activeDayIndex + 1;
+      let currentCanvas = null;
+      const opts = {
+        scope: 'day',
+        theme: 'cream',
+        includeDetails: true,
+        includeBookings: false
+      };
+
+      openModal('📸 生成手帳行程圖片', `
+        <div class="space-y-3.5">
+          <!-- 範圍切換 -->
+          <div>
+            <label class="block text-xs font-bold text-inkLight mb-1.5">匯出範圍</label>
+            <div class="grid grid-cols-2 gap-1.5 bg-[#EFE7DA] p-1 rounded-xl border border-[#D4C5B3]">
+              <button type="button" data-scope="day" class="img-scope-btn py-1.5 text-xs font-bold rounded-lg bg-[#FFFDF8] text-ink shadow-sm">
+                📄 只匯出 Day ${curDayNum}
+              </button>
+              <button type="button" data-scope="all" class="img-scope-btn py-1.5 text-xs font-bold rounded-lg text-inkLight">
+                📚 完整 ${dayCount} 天總覽
+              </button>
+            </div>
+          </div>
+
+          <!-- 手帳紙色切換 -->
+          <div>
+            <label class="block text-xs font-bold text-inkLight mb-1.5">手帳紙張風格</label>
+            <div class="grid grid-cols-4 gap-1.5">
+              ${Object.entries(IMAGE_THEMES).map(([k, v]) => `
+                <button type="button" data-theme="${k}" class="img-theme-btn flex flex-col items-center gap-1 py-1.5 px-1 rounded-xl border-[1.6px] text-[11px] font-bold ${
+                  k === 'cream' ? 'border-[#4A3B32] bg-[#F5EDE0] text-ink' : 'border-[#D4C5B3] bg-[#FFFDF8] text-inkLight'
+                }">
+                  <span class="w-5 h-5 rounded-full border border-[#5C4B3C]" style="background:${v.paper}; box-shadow: inset 0 0 0 3px ${v.tape};"></span>
+                  <span>${esc(v.name)}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- 顯示細節選項 -->
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink bg-[#FAF6EE] px-3 py-2 rounded-xl border border-[#D8C9B5]">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer font-bold">
+              <input id="chk-img-details" type="checkbox" checked class="accent-[#6B9080] w-4 h-4" />
+              <span>顯示地點與備註</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer font-bold">
+              <input id="chk-img-bookings" type="checkbox" class="accent-[#6B9080] w-4 h-4" />
+              <span>附上航班與住宿摘要</span>
+            </label>
+          </div>
+
+          <!-- 圖片預覽框 -->
+          <div class="sketch-card p-2 bg-[#EFE8DC]">
+            <div id="img-export-loading" class="py-12 text-center text-xs text-inkLight font-bold">
+              🎨 正在繪製手繪風行程圖片...
+            </div>
+            <div id="img-export-preview-wrap" class="hidden max-h-[340px] overflow-y-auto rounded-xl border border-[#C9B8A3] bg-[#FAF6EE]">
+              <img id="img-export-preview" alt="行程預覽圖片" class="w-full h-auto block" />
+            </div>
+            <p class="text-[10px] text-center text-inkLight mt-1.5">💡 手機版也可直接「長按上方圖片」儲存至相簿</p>
+          </div>
+
+          <!-- 下載與分享按鈕 -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" id="btn-download-itinerary-img" class="sketch-btn py-2.5 bg-[#8C6B4F] text-white font-bold text-xs flex items-center justify-center gap-1">
+              <span>📥</span> 下載 PNG 圖片
+            </button>
+            <button type="button" id="btn-share-itinerary-img" class="sketch-btn py-2.5 bg-[#6B9080] text-white font-bold text-xs flex items-center justify-center gap-1">
+              <span>📤</span> 分享給旅伴
+            </button>
+          </div>
+        </div>
+      `, (body) => {
+        const loadingEl = body.querySelector('#img-export-loading');
+        const previewWrap = body.querySelector('#img-export-preview-wrap');
+        const previewImg = body.querySelector('#img-export-preview');
+
+        async function refreshPreview() {
+          loadingEl.classList.remove('hidden');
+          previewWrap.classList.add('hidden');
+          try {
+            currentCanvas = await buildItineraryImageCanvas(opts);
+            if (!currentCanvas) return;
+            previewImg.src = currentCanvas.toDataURL('image/png');
+            loadingEl.classList.add('hidden');
+            previewWrap.classList.remove('hidden');
+          } catch (err) {
+            console.error('Image generation error:', err);
+            loadingEl.textContent = '圖片繪製失敗，請稍後再試';
+          }
+        }
+
+        function getExportFilename() {
+          const safeTitle = (state.trip.title || '旅日手帳').replace(/[\\/:*?"<>|\s]+/g, '_');
+          const suffix = opts.scope === 'all' ? '完整行程' : `Day${curDayNum}`;
+          return `${safeTitle}_${suffix}.png`;
+        }
+
+        body.querySelectorAll('.img-scope-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            opts.scope = btn.dataset.scope;
+            body.querySelectorAll('.img-scope-btn').forEach((b) => {
+              const active = b.dataset.scope === opts.scope;
+              b.className = active
+                ? 'img-scope-btn py-1.5 text-xs font-bold rounded-lg bg-[#FFFDF8] text-ink shadow-sm'
+                : 'img-scope-btn py-1.5 text-xs font-bold rounded-lg text-inkLight';
+            });
+            refreshPreview();
+          });
+        });
+
+        body.querySelectorAll('.img-theme-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            opts.theme = btn.dataset.theme;
+            body.querySelectorAll('.img-theme-btn').forEach((b) => {
+              const active = b.dataset.theme === opts.theme;
+              b.className = `img-theme-btn flex flex-col items-center gap-1 py-1.5 px-1 rounded-xl border-[1.6px] text-[11px] font-bold ${
+                active ? 'border-[#4A3B32] bg-[#F5EDE0] text-ink' : 'border-[#D4C5B3] bg-[#FFFDF8] text-inkLight'
+              }`;
+            });
+            refreshPreview();
+          });
+        });
+
+        body.querySelector('#chk-img-details').addEventListener('change', (e) => {
+          opts.includeDetails = e.target.checked;
+          refreshPreview();
+        });
+
+        body.querySelector('#chk-img-bookings').addEventListener('change', (e) => {
+          opts.includeBookings = e.target.checked;
+          refreshPreview();
+        });
+
+        body.querySelector('#btn-download-itinerary-img').addEventListener('click', () => {
+          if (!currentCanvas) return;
+          const a = document.createElement('a');
+          a.href = currentCanvas.toDataURL('image/png');
+          a.download = getExportFilename();
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          showToast('已開始下載行程圖片！');
+        });
+
+        body.querySelector('#btn-share-itinerary-img').addEventListener('click', async () => {
+          if (!currentCanvas) return;
+          try {
+            const blob = await new Promise((resolve) => currentCanvas.toBlob(resolve, 'image/png'));
+            const file = new File([blob], getExportFilename(), { type: 'image/png' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+              await navigator.share({
+                title: state.trip.title || '旅日手帳行程',
+                text: `${state.trip.title || '旅遊行程'} ${state.trip.dateRange || ''}`.trim(),
+                files: [file]
+              });
+              showToast('已開啟系統分享選單');
+            } else {
+              // 電腦版或不支援檔案分享的瀏覽器改為直接下載
+              const a = document.createElement('a');
+              a.href = URL.createObjectURL(blob);
+              a.download = getExportFilename();
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+              showToast('此瀏覽器不支援直接分享，已自動為您下載 PNG！');
+            }
+          } catch (err) {
+            if (err && err.name !== 'AbortError') {
+              showToast('無法開啟分享，請改點「下載 PNG 圖片」或長按預覽圖儲存');
+            }
+          }
+        });
+
+        refreshPreview();
+      });
+    }
+
+    document.getElementById('btn-header-export-img').addEventListener('click', openExportImageModal);
+    document.getElementById('btn-day-export-img').addEventListener('click', openExportImageModal);
   </script>
 </body>
 </html>
