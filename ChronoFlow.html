@@ -351,6 +351,31 @@
     <!-- ==================== 3. 主內容區 (4 大分頁) ==================== -->
     <main class="flex-1 px-4 pt-3 pb-28">
 
+      <!-- ========= 空白狀態：正式登入但尚無任何雲端手帳 ========= -->
+      <section id="cloud-empty-state" class="hidden py-6 space-y-4 animate-pop">
+        <div class="sketch-card p-6 pt-7 text-center">
+          <div class="washi-tape bg-[#E9C46A]"></div>
+          <div class="text-5xl mb-3">✈️</div>
+          <h2 class="text-lg font-bold text-ink">開始你的第一本旅遊手帳</h2>
+          <p class="text-xs text-inkLight mt-1.5 leading-relaxed">
+            目前帳號還沒有任何行程紀錄。<br />
+            你可以建立一本全新空白手帳，或輸入旅伴的 6 碼邀請碼直接加入！
+          </p>
+          <button id="btn-empty-create-trip" type="button" class="sketch-btn w-full mt-5 py-3 bg-[#8C6B4F] text-white font-bold text-sm">
+            ＋ 建立全新空白手帳
+          </button>
+        </div>
+
+        <form id="form-empty-join-trip" class="sketch-card p-4 pt-5 space-y-2.5">
+          <div class="washi-tape bg-[#5B85AA]"></div>
+          <h3 class="text-xs font-bold text-ink text-center">🔑 或輸入 6 碼代碼加入旅伴的手帳</h3>
+          <div class="flex gap-2">
+            <input name="code" required maxlength="8" class="sketch-input uppercase font-hand tracking-widest flex-1 text-center" placeholder="輸入 6 碼代碼" />
+            <button type="submit" class="sketch-btn px-4 bg-[#5B85AA] text-white text-xs font-bold shrink-0">加入</button>
+          </div>
+        </form>
+      </section>
+
       <!-- ========= TAB 1: 行程規劃 ========= -->
       <section id="tab-itinerary" class="tab-panel space-y-3.5">
         <!-- 天數橫向切換條 -->
@@ -531,7 +556,7 @@
     </main>
 
     <!-- ==================== 4. 底部固定導覽列 ==================== -->
-    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-30 bg-[#FFFDF8]/95 backdrop-blur-md border-t-[1.8px] border-[#6D5849] px-3 pt-2 safe-bottom shadow-[0_-4px_12px_rgba(74,59,50,0.06)]">
+    <nav id="bottom-nav" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-30 bg-[#FFFDF8]/95 backdrop-blur-md border-t-[1.8px] border-[#6D5849] px-3 pt-2 safe-bottom shadow-[0_-4px_12px_rgba(74,59,50,0.06)]">
       <div class="grid grid-cols-4 gap-1">
         <button data-tab="itinerary" class="nav-tab-btn flex flex-col items-center py-1 rounded-xl text-[#8C6B4F] bg-[#F5EDE0] font-bold">
           <span class="text-xl leading-none">🗓️</span>
@@ -733,6 +758,41 @@
       };
     }
 
+    // 正式帳號使用的空白手帳結構（不含示範資料）
+    function createEmptyTrip(ownerUid, ownerName = '我', title = '我的旅遊手帳', dateRange = '', dayCount = 3) {
+      const shareCode = codeGen();
+      const count = Math.max(1, Math.min(30, Number(dayCount || 1)));
+      return {
+        id: shareCode,
+        shareCode,
+        title,
+        dateRange,
+        ownerId: ownerUid,
+        members: [ownerUid],
+        memberNames: { [ownerUid]: ownerName },
+        settings: {
+          budgetLimit: 30000,
+          baseCurrency: 'TWD',
+          dualCurrencyEnabled: false,
+          foreignCurrency: 'JPY',
+          exchangeRate: 0.215,
+          companions: [ownerName]
+        },
+        days: Array.from({ length: count }, (_, i) => ({
+          id: uidGen('d'),
+          title: `第 ${i + 1} 天行程`,
+          date: `Day ${i + 1}`,
+          items: []
+        })),
+        flights: [],
+        hotels: [],
+        tickets: [],
+        expenses: [],
+        checklist: [],
+        updatedAt: Date.now()
+      };
+    }
+
     // ---------- 4. 應用全域狀態 ----------
     const state = {
       mode: 'auth', // 'cloud' | 'demo' | 'auth'
@@ -881,15 +941,12 @@
         state.tripsList = list;
 
         if (list.length === 0) {
-          // 首次登入：自動建立一本示範手帳
-          const sample = createSampleTrip(user.uid, user.displayName || user.email.split('@')[0]);
-          try {
-            await setDoc(doc(db, 'trips', sample.id), sample);
-            subscribeToTrip(sample.id);
-          } catch (err) {
-            console.error(err);
-            showToast('無法建立雲端行程，請確認 Firestore 已啟用');
-          }
+          // 正式登入若尚無行程，不自動塞入示範資料，改顯示空白引導畫面
+          if (state.unsubCurrentTrip) { state.unsubCurrentTrip(); state.unsubCurrentTrip = null; }
+          state.currentTripId = null;
+          state.trip = null;
+          setSyncPill('雲端已連線', '#6B9080');
+          renderAll();
         } else {
           const lastId = localStorage.getItem(`tabinote_last_trip_${user.uid}`);
           const targetId = state.currentTripId && list.some(t => t.id === state.currentTripId)
@@ -1128,7 +1185,24 @@
 
     // ---------- 9. 總渲染入口 ----------
     function renderAll() {
-      if (!state.trip) return;
+      const emptyEl = document.getElementById('cloud-empty-state');
+      const bottomNav = document.getElementById('bottom-nav');
+
+      if (!state.trip) {
+        document.getElementById('header-trip-title').textContent = '尚未建立手帳';
+        document.getElementById('header-trip-dates').textContent = '建立或加入行程';
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+        emptyEl.classList.remove('hidden');
+        bottomNav.classList.add('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      bottomNav.classList.remove('hidden');
+      document.querySelectorAll('.tab-panel').forEach((p) => {
+        p.classList.toggle('hidden', p.id !== `tab-${state.activeTab}`);
+      });
+
       document.getElementById('header-trip-title').textContent = state.trip.title || '未命名手帳';
       document.getElementById('header-trip-dates').textContent = state.trip.dateRange || '';
       renderItinerary();
@@ -2202,29 +2276,104 @@
     });
 
     // ==================== 10. 行程本管理與旅伴共用代碼 ====================
+    function openCreateTripModal() {
+      openModal('建立全新空白手帳', `
+        <form id="form-create-new-trip" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-inkLight mb-1">行程名稱 *</label>
+            <input name="title" required class="sketch-input" placeholder="例如：京都五日自由行、沖繩自駕" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-inkLight mb-1">日期區間（選填）</label>
+            <input name="dateRange" class="sketch-input" placeholder="例如：2026/05/01 - 05/05" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-inkLight mb-1">初始天數</label>
+            <input name="dayCount" type="number" min="1" max="30" value="3" class="sketch-input font-hand" />
+          </div>
+          <button type="submit" class="sketch-btn w-full py-2.5 bg-[#8C6B4F] text-white font-bold text-sm">建立空白手帳</button>
+        </form>
+      `, (body) => {
+        body.querySelector('#form-create-new-trip').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!state.user) return;
+          const fd = new FormData(e.target);
+          const title = fd.get('title').trim();
+          const dateRange = fd.get('dateRange').trim();
+          const dayCount = Number(fd.get('dayCount') || 1);
+          const uName = state.user.displayName || state.user.email.split('@')[0];
+          const newTrip = createEmptyTrip(state.user.uid, uName, title, dateRange, dayCount);
+          try {
+            await setDoc(doc(db, 'trips', newTrip.id), newTrip);
+            closeModal();
+            state.activeDayIndex = 0;
+            subscribeToTrip(newTrip.id);
+            showToast('已建立全新空白手帳！');
+          } catch (err) {
+            console.error(err);
+            showToast('建立失敗，請確認 Firestore 已啟用並發布安全規則');
+          }
+        });
+      });
+    }
+
+    async function joinTripByCode(rawCode) {
+      const code = rawCode.trim().toUpperCase();
+      if (!code || !state.user) return false;
+      try {
+        const ref = doc(db, 'trips', code);
+        const snap = await getDoc(ref);
+        if (!snap.exists()) { showToast('找不到此代碼的手帳，請再次確認'); return false; }
+        const uName = state.user.displayName || state.user.email.split('@')[0];
+        await updateDoc(ref, {
+          members: arrayUnion(state.user.uid),
+          [`memberNames.${state.user.uid}`]: uName
+        });
+        subscribeToTrip(code);
+        showToast('成功加入旅伴的手帳！');
+        return true;
+      } catch (err) {
+        console.error(err);
+        showToast('加入失敗，請確認代碼與 Firestore 安全規則');
+        return false;
+      }
+    }
+
+    document.getElementById('btn-empty-create-trip').addEventListener('click', openCreateTripModal);
+    document.getElementById('form-empty-join-trip').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = e.target.querySelector('input[name="code"]');
+      const ok = await joinTripByCode(input.value);
+      if (ok) input.value = '';
+    });
+
     document.getElementById('btn-open-trips').addEventListener('click', () => {
       const isCloud = state.mode === 'cloud';
       const cur = state.trip;
       openModal('行程手帳管理與共用', `
         <div class="space-y-4">
-          <!-- 編輯目前手帳資訊 -->
-          <form id="form-trip-meta" class="sketch-card p-3.5 space-y-2.5">
-            <h4 class="text-xs font-bold text-kraftDark">目前手帳封面資訊</h4>
-            <input name="title" required class="sketch-input" value="${esc(cur.title)}" placeholder="行程名稱" />
-            <input name="dateRange" class="sketch-input" value="${esc(cur.dateRange || '')}" placeholder="日期區間，例如：2026/04/10 - 04/13" />
-            <button type="submit" class="sketch-btn w-full py-2 bg-[#8C6B4F] text-white text-xs font-bold">更新封面</button>
-          </form>
+          <!-- 編輯目前手帳資訊（僅在已有開啟手帳時顯示） -->
+          ${cur ? `
+            <form id="form-trip-meta" class="sketch-card p-3.5 space-y-2.5">
+              <h4 class="text-xs font-bold text-kraftDark">目前手帳封面資訊</h4>
+              <input name="title" required class="sketch-input" value="${esc(cur.title)}" placeholder="行程名稱" />
+              <input name="dateRange" class="sketch-input" value="${esc(cur.dateRange || '')}" placeholder="日期區間，例如：2026/04/10 - 04/13" />
+              <button type="submit" class="sketch-btn w-full py-2 bg-[#8C6B4F] text-white text-xs font-bold">更新封面</button>
+            </form>
+          ` : ''}
 
           <!-- 共用邀請碼 -->
           ${isCloud ? `
-            <div class="sketch-card p-3.5 bg-[#EFF5F2]">
-              <h4 class="text-xs font-bold text-[#4E7A66] mb-1">🤝 邀請旅伴即時同步編輯</h4>
-              <p class="text-[11px] text-inkLight mb-2">旅伴登入後輸入這組 6 碼代碼，即可共用這本手帳：</p>
-              <div class="flex items-center gap-2">
-                <div class="flex-1 bg-white border-[1.5px] border-dashed border-[#6B9080] rounded-xl py-2 text-center font-hand text-xl font-bold tracking-[0.25em]">${esc(cur.shareCode)}</div>
-                <button type="button" id="btn-copy-share" class="sketch-btn px-3 py-2 bg-[#6B9080] text-white text-xs font-bold">複製代碼</button>
+            ${cur ? `
+              <div class="sketch-card p-3.5 bg-[#EFF5F2]">
+                <h4 class="text-xs font-bold text-[#4E7A66] mb-1">🤝 邀請旅伴即時同步編輯</h4>
+                <p class="text-[11px] text-inkLight mb-2">旅伴登入後輸入這組 6 碼代碼，即可共用這本手帳：</p>
+                <div class="flex items-center gap-2">
+                  <div class="flex-1 bg-white border-[1.5px] border-dashed border-[#6B9080] rounded-xl py-2 text-center font-hand text-xl font-bold tracking-[0.25em]">${esc(cur.shareCode)}</div>
+                  <button type="button" id="btn-copy-share" class="sketch-btn px-3 py-2 bg-[#6B9080] text-white text-xs font-bold">複製代碼</button>
+                </div>
               </div>
-            </div>
+            ` : ''}
 
             <!-- 加入他人手帳 -->
             <form id="form-join-trip" class="sketch-card p-3.5 space-y-2">
@@ -2242,17 +2391,19 @@
                 <button type="button" id="btn-new-trip" class="text-xs font-bold text-kraftDark underline">＋ 建立新行程</button>
               </div>
               <div class="space-y-2">
-                ${state.tripsList.map(t => `
-                  <button type="button" data-trip-id="${esc(t.id)}" class="btn-switch-trip w-full text-left p-3 rounded-xl border-[1.6px] flex items-center justify-between ${
-                    t.id === cur.id ? 'bg-[#F5EDE0] border-[#5C4B3C] font-bold' : 'bg-[#FFFDF8] border-[#D4C5B3]'
-                  }">
-                    <div>
-                      <div class="text-sm text-ink">${esc(t.title)}</div>
-                      <div class="text-[11px] text-inkLight font-hand">${esc(t.dateRange || '')} · 代碼 ${esc(t.shareCode)}</div>
-                    </div>
-                    ${t.id === cur.id ? '<span class="text-xs text-[#6B9080]">使用中</span>' : '<span class="text-xs text-inkLight">切換 ➔</span>'}
-                  </button>
-                `).join('')}
+                ${state.tripsList.length === 0
+                  ? `<div class="text-xs text-inkLight text-center py-3 bg-[#FAF6EE] rounded-xl border border-dashed border-[#D4C5B3]">目前尚未建立任何手帳</div>`
+                  : state.tripsList.map(t => `
+                    <button type="button" data-trip-id="${esc(t.id)}" class="btn-switch-trip w-full text-left p-3 rounded-xl border-[1.6px] flex items-center justify-between ${
+                      cur && t.id === cur.id ? 'bg-[#F5EDE0] border-[#5C4B3C] font-bold' : 'bg-[#FFFDF8] border-[#D4C5B3]'
+                    }">
+                      <div>
+                        <div class="text-sm text-ink">${esc(t.title)}</div>
+                        <div class="text-[11px] text-inkLight font-hand">${esc(t.dateRange || '')} · 代碼 ${esc(t.shareCode)}</div>
+                      </div>
+                      ${cur && t.id === cur.id ? '<span class="text-xs text-[#6B9080]">使用中</span>' : '<span class="text-xs text-inkLight">切換 ➔</span>'}
+                    </button>
+                  `).join('')}
               </div>
             </div>
           ` : `
@@ -2262,49 +2413,35 @@
           `}
         </div>
       `, (body) => {
-        body.querySelector('#form-trip-meta').addEventListener('submit', (e) => {
-          e.preventDefault();
-          const fd = new FormData(e.target);
-          state.trip.title = fd.get('title').trim();
-          state.trip.dateRange = fd.get('dateRange').trim();
-          closeModal();
-          saveTrip();
-          showToast('已更新手帳封面');
-        });
+        const metaForm = body.querySelector('#form-trip-meta');
+        if (metaForm) {
+          metaForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const fd = new FormData(e.target);
+            state.trip.title = fd.get('title').trim();
+            state.trip.dateRange = fd.get('dateRange').trim();
+            closeModal();
+            saveTrip();
+            showToast('已更新手帳封面');
+          });
+        }
 
         if (!isCloud) return;
 
-        body.querySelector('#btn-copy-share').addEventListener('click', () => copyText(cur.shareCode, '手帳邀請碼'));
+        const copyBtn = body.querySelector('#btn-copy-share');
+        if (copyBtn && cur) {
+          copyBtn.addEventListener('click', () => copyText(cur.shareCode, '手帳邀請碼'));
+        }
 
         body.querySelector('#form-join-trip').addEventListener('submit', async (e) => {
           e.preventDefault();
-          const code = new FormData(e.target).get('code').trim().toUpperCase();
-          try {
-            const ref = doc(db, 'trips', code);
-            const snap = await getDoc(ref);
-            if (!snap.exists()) { showToast('找不到此代碼的手帳，請再次確認'); return; }
-            const uName = state.user.displayName || state.user.email.split('@')[0];
-            await updateDoc(ref, {
-              members: arrayUnion(state.user.uid),
-              [`memberNames.${state.user.uid}`]: uName
-            });
-            closeModal();
-            subscribeToTrip(code);
-            showToast('成功加入旅伴的手帳！');
-          } catch (err) {
-            console.error(err);
-            showToast('加入失敗，請確認代碼與 Firestore 安全規則');
-          }
+          const code = new FormData(e.target).get('code');
+          const ok = await joinTripByCode(code);
+          if (ok) closeModal();
         });
 
-        body.querySelector('#btn-new-trip').addEventListener('click', async () => {
-          const newTrip = createSampleTrip(state.user.uid, state.user.displayName || state.user.email.split('@')[0]);
-          newTrip.title = '新的旅遊手帳';
-          newTrip.dateRange = '2026/05/01 - 05/04';
-          await setDoc(doc(db, 'trips', newTrip.id), newTrip);
-          closeModal();
-          subscribeToTrip(newTrip.id);
-          showToast('已建立新行程手帳');
+        body.querySelector('#btn-new-trip').addEventListener('click', () => {
+          openCreateTripModal();
         });
 
         body.querySelectorAll('.btn-switch-trip').forEach((b) => {
