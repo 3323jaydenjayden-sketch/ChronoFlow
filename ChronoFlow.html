@@ -553,7 +553,7 @@
               <p id="budget-foreign-equiv" class="text-xs text-inkLight font-hand hidden"></p>
             </div>
             <button id="btn-budget-settings" type="button" class="sketch-btn px-2.5 py-1.5 bg-[#FAF6EE] text-xs font-bold flex items-center gap-1">
-              ⚙️ 預算/匯率
+              ⚙️ 預算/幣別
             </button>
           </div>
 
@@ -568,14 +568,25 @@
           </div>
 
           <div class="mt-3.5 pt-3 dashed-divider flex items-center justify-between text-xs">
-            <div class="flex items-center gap-2">
-              <span class="font-bold text-ink">💱 雙幣別換算</span>
-              <span id="dual-rate-badge" class="font-hand text-[11px] px-2 py-0.5 rounded-full bg-[#F3ECE0] text-inkLight">1 JPY = 0.215 TWD</span>
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="font-bold text-ink shrink-0">💱 雙幣別換算</span>
+              <span id="dual-rate-badge" class="font-hand text-[11px] px-2 py-0.5 rounded-full bg-[#F3ECE0] text-inkLight truncate">1 JPY ≈ 0.215 TWD</span>
             </div>
-            <label class="relative inline-flex items-center cursor-pointer">
+            <label class="inline-flex items-center cursor-pointer shrink-0">
               <input id="toggle-dual-currency" type="checkbox" class="sr-only peer" />
-              <div class="w-10 h-5.5 bg-[#D9CBB8] rounded-full peer peer-checked:bg-[#6B9080] border border-[#5C4B3C] after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:border-[#5C4B3C] after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-[18px]"></div>
+              <div class="relative w-11 h-6 bg-[#D9CBB8] rounded-full peer peer-checked:bg-[#6B9080] border-[1.5px] border-[#5C4B3C] transition-colors after:content-[''] after:absolute after:top-1/2 after:-translate-y-1/2 after:left-[2px] after:bg-white after:border-[1.5px] after:border-[#5C4B3C] after:rounded-full after:h-[17px] after:w-[17px] after:transition-transform peer-checked:after:translate-x-[20px]"></div>
             </label>
+          </div>
+
+          <!-- 啟用雙幣別時直接顯示快速選幣列（免手動輸匯率） -->
+          <div id="dual-currency-quick-bar" class="hidden mt-2.5 flex items-center justify-between gap-2 bg-[#FAF6EE] border border-[#E2D5C3] rounded-xl px-2.5 py-2 text-xs">
+            <div class="flex items-center gap-1.5 min-w-0 flex-1">
+              <span class="text-[11px] text-inkLight shrink-0">外幣</span>
+              <select id="quick-foreign-currency" class="bg-white border border-[#C9B8A3] rounded-lg px-2 py-1 text-xs font-bold text-ink outline-none min-w-0 flex-1 max-w-[165px]"></select>
+              <span class="text-inkLight shrink-0">➔</span>
+              <span id="quick-base-currency" class="font-hand font-bold text-ink shrink-0">TWD</span>
+            </div>
+            <button id="btn-refresh-rate" type="button" class="shrink-0 px-2 py-1 rounded-lg bg-white border border-[#C9B8A3] text-[11px] font-bold text-kraftDark hover:bg-[#F5EDE0]" title="重新抓取即時匯率">🔄 更新匯率</button>
           </div>
         </div>
 
@@ -1400,9 +1411,29 @@
 
     function copyText(text, label = '內容') {
       if (!text) return;
-      navigator.clipboard?.writeText(text)
-        .then(() => showToast(`已複製${label}：${text}`))
-        .catch(() => showToast(`${label}：${text}`));
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast(`已複製${label}：${text}`))
+          .catch(() => fallbackCopy(text, label));
+      } else {
+        fallbackCopy(text, label);
+      }
+    }
+
+    function fallbackCopy(text, label) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(`已複製${label}：${text}`);
+      } catch (_) {
+        showToast(`${label}：${text}`);
+      }
     }
 
     function formatNum(num, decimals = 0) {
@@ -2126,10 +2157,11 @@
         });
         listEl.querySelectorAll('.btn-del-item').forEach((btn) => {
           btn.addEventListener('click', () => {
-            if (!confirm('確定要刪除這個行程項目嗎？')) return;
-            day.items = day.items.filter((i) => i.id !== btn.dataset.id);
-            saveTrip();
-            showToast('已刪除行程');
+            openConfirmModal('確定要刪除這個行程項目嗎？', () => {
+              day.items = day.items.filter((i) => i.id !== btn.dataset.id);
+              saveTrip();
+              showToast('已刪除行程');
+            });
           });
         });
       }
@@ -2221,11 +2253,12 @@
         showToast('至少需要保留 1 天行程喔！');
         return;
       }
-      if (!confirm(`確定要刪除 Day ${state.activeDayIndex + 1} 及其內所有行程嗎？`)) return;
-      state.trip.days.splice(state.activeDayIndex, 1);
-      state.activeDayIndex = Math.max(0, state.activeDayIndex - 1);
-      saveTrip();
-      showToast('已刪除該天行程');
+      openConfirmModal(`確定要刪除 Day ${state.activeDayIndex + 1} 及其內所有行程嗎？`, () => {
+        state.trip.days.splice(state.activeDayIndex, 1);
+        state.activeDayIndex = Math.max(0, state.activeDayIndex - 1);
+        saveTrip();
+        showToast('已刪除該天行程');
+      });
     });
 
     // 新增 / 編輯行程彈窗（含地點搜尋定位）
@@ -3036,12 +3069,172 @@
     document.getElementById('btn-add-ticket').addEventListener('click', () => openTicketModal(null));
 
     // ==================== TAB 3: 預算與雙幣別分帳 ====================
+    const CURRENCY_LIST = [
+      { code: 'TWD', flag: '🇹🇼', name: '新台幣', toTwd: 1 },
+      { code: 'JPY', flag: '🇯🇵', name: '日圓', toTwd: 0.215 },
+      { code: 'KRW', flag: '🇰🇷', name: '韓元', toTwd: 0.023 },
+      { code: 'USD', flag: '🇺🇸', name: '美元', toTwd: 32.2 },
+      { code: 'EUR', flag: '🇪🇺', name: '歐元', toTwd: 34.8 },
+      { code: 'HKD', flag: '🇭🇰', name: '港幣', toTwd: 4.14 },
+      { code: 'CNY', flag: '🇨🇳', name: '人民幣', toTwd: 4.45 },
+      { code: 'THB', flag: '🇹🇭', name: '泰銖', toTwd: 0.94 },
+      { code: 'SGD', flag: '🇸🇬', name: '新加坡幣', toTwd: 24.1 },
+      { code: 'GBP', flag: '🇬🇧', name: '英鎊', toTwd: 41.0 },
+      { code: 'AUD', flag: '🇦🇺', name: '澳幣', toTwd: 21.0 },
+      { code: 'CAD', flag: '🇨🇦', name: '加幣', toTwd: 23.0 },
+      { code: 'CHF', flag: '🇨🇭', name: '瑞士法郎', toTwd: 36.5 },
+      { code: 'MYR', flag: '🇲🇾', name: '馬來西亞幣', toTwd: 7.35 },
+      { code: 'VND', flag: '🇻🇳', name: '越南盾', toTwd: 0.00127 },
+      { code: 'MOP', flag: '🇲🇴', name: '澳門幣', toTwd: 4.02 },
+      { code: 'NZD', flag: '🇳🇿', name: '紐西蘭幣', toTwd: 19.2 },
+      { code: 'PHP', flag: '🇵🇭', name: '菲律賓披索', toTwd: 0.56 },
+      { code: 'IDR', flag: '🇮🇩', name: '印尼盾', toTwd: 0.002 }
+    ];
+
+    const FX_CACHE_KEY = 'tabinote_fx_cache_v1';
+    const FX_CACHE_TTL_MS = 6 * 60 * 60 * 1000; // 6 小時內重用即時快取
+    const autoFetchedPairs = new Set();
+
+    let fxCache = {};
+    try { fxCache = JSON.parse(localStorage.getItem(FX_CACHE_KEY) || '{}'); } catch (_) { fxCache = {}; }
+
+    function saveFxCache() {
+      try { localStorage.setItem(FX_CACHE_KEY, JSON.stringify(fxCache)); } catch (_) {}
+    }
+
+    function roundRatePrecision(rate) {
+      const r = Number(rate || 0);
+      if (!Number.isFinite(r) || r <= 0) return 1;
+      if (r >= 10) return Number(r.toFixed(2));
+      if (r >= 1) return Number(r.toFixed(3));
+      if (r >= 0.01) return Number(r.toFixed(4));
+      return Number(r.toFixed(5));
+    }
+
+    function formatRateDisplay(rate) {
+      return String(roundRatePrecision(rate));
+    }
+
+    function getCurrencyMeta(code) {
+      const upper = String(code || 'TWD').toUpperCase();
+      return CURRENCY_LIST.find((c) => c.code === upper) || { code: upper, flag: '💱', name: upper, toTwd: 1 };
+    }
+
+    function renderCurrencyOptions(selectedCode) {
+      const upper = String(selectedCode || 'TWD').toUpperCase();
+      const exists = CURRENCY_LIST.some((c) => c.code === upper);
+      const list = exists ? CURRENCY_LIST : [...CURRENCY_LIST, { code: upper, flag: '💱', name: upper, toTwd: 1 }];
+      return list.map((c) => `
+        <option value="${esc(c.code)}" ${c.code === upper ? 'selected' : ''}>${c.flag} ${esc(c.code)} ${esc(c.name)}</option>
+      `).join('');
+    }
+
+    function getFallbackRate(fromCode, toCode) {
+      const f = String(fromCode || 'JPY').toUpperCase();
+      const t = String(toCode || 'TWD').toUpperCase();
+      if (f === t) return 1;
+      const fromMeta = getCurrencyMeta(f);
+      const toMeta = getCurrencyMeta(t);
+      return roundRatePrecision((fromMeta.toTwd || 1) / (toMeta.toTwd || 1));
+    }
+
+    function getCachedOrFallbackRate(fromCode, toCode) {
+      const f = String(fromCode || 'JPY').toUpperCase();
+      const t = String(toCode || 'TWD').toUpperCase();
+      if (f === t) return 1;
+      const cached = fxCache[f]?.rates?.[t];
+      if (typeof cached === 'number' && cached > 0) return roundRatePrecision(cached);
+      return getFallbackRate(f, t);
+    }
+
+    async function fetchLiveExchangeRate(fromCode, toCode, forceRefresh = false) {
+      const f = String(fromCode || 'JPY').toUpperCase();
+      const t = String(toCode || 'TWD').toUpperCase();
+      if (f === t) return { rate: 1, source: 'same', updatedAt: Date.now() };
+
+      const entry = fxCache[f];
+      if (!forceRefresh && entry && (Date.now() - entry.ts < FX_CACHE_TTL_MS) && typeof entry.rates?.[t] === 'number') {
+        return { rate: roundRatePrecision(entry.rates[t]), source: 'live', updatedAt: entry.ts };
+      }
+
+      // 來源 1：ExchangeRate-API 免費開放端點（免金鑰、支援 TWD 與 CORS）
+      try {
+        const res = await fetch(`https://open.er-api.com/v6/latest/${encodeURIComponent(f)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.result === 'success' && data.rates && typeof data.rates[t] === 'number') {
+            fxCache[f] = { ts: Date.now(), rates: data.rates };
+            saveFxCache();
+            return { rate: roundRatePrecision(data.rates[t]), source: 'live', updatedAt: Date.now() };
+          }
+        }
+      } catch (_) {}
+
+      // 來源 2：jsDelivr 免費匯率 CDN 備援
+      try {
+        const fl = f.toLowerCase();
+        const tl = t.toLowerCase();
+        const res = await fetch(`https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/${encodeURIComponent(fl)}.json`);
+        if (res.ok) {
+          const data = await res.json();
+          const val = data?.[fl]?.[tl];
+          if (typeof val === 'number' && val > 0) {
+            const upperRates = {};
+            Object.entries(data[fl]).forEach(([k, v]) => {
+              if (typeof v === 'number') upperRates[k.toUpperCase()] = v;
+            });
+            fxCache[f] = { ts: Date.now(), rates: upperRates };
+            saveFxCache();
+            return { rate: roundRatePrecision(val), source: 'live', updatedAt: Date.now() };
+          }
+        }
+      } catch (_) {}
+
+      // 離線備援：優先用先前快取，其次用內建參考匯率
+      if (typeof entry?.rates?.[t] === 'number') {
+        return { rate: roundRatePrecision(entry.rates[t]), source: 'cached', updatedAt: entry.ts };
+      }
+      return { rate: getFallbackRate(f, t), source: 'offline', updatedAt: Date.now() };
+    }
+
+    async function autoUpdateTripExchangeRate(forceRefresh = false, silent = false) {
+      if (!state.trip?.settings) return;
+      const s = state.trip.settings;
+      const f = (s.foreignCurrency || 'JPY').toUpperCase();
+      const b = (s.baseCurrency || 'TWD').toUpperCase();
+      const refreshBtn = document.getElementById('btn-refresh-rate');
+      if (refreshBtn && !silent) {
+        refreshBtn.disabled = true;
+        refreshBtn.textContent = '抓取中...';
+      }
+      try {
+        const res = await fetchLiveExchangeRate(f, b, forceRefresh);
+        s.exchangeRate = res.rate;
+        s.rateSource = res.source;
+        s.rateUpdatedAt = res.updatedAt;
+        autoFetchedPairs.add(`${state.currentTripId}_${f}_${b}`);
+        await saveTrip();
+        if (!silent) {
+          const tag = res.source === 'live' ? '即時匯率' : (res.source === 'same' ? '相同幣別' : '離線參考匯率');
+          showToast(`已自動套用${tag}：1 ${f} ≈ ${formatRateDisplay(res.rate)} ${b}`);
+        }
+      } finally {
+        if (refreshBtn && !silent) {
+          refreshBtn.disabled = false;
+          refreshBtn.textContent = '🔄 更新匯率';
+        }
+      }
+    }
+
     function toBaseAmount(expense, settings) {
       const amt = Number(expense.amount || 0);
-      if (settings.dualCurrencyEnabled && expense.currency === settings.foreignCurrency) {
+      const base = (settings.baseCurrency || 'TWD').toUpperCase();
+      const cur = (expense.currency || base).toUpperCase();
+      if (!settings.dualCurrencyEnabled || cur === base) return amt;
+      if (cur === (settings.foreignCurrency || '').toUpperCase()) {
         return amt * Number(settings.exchangeRate || 1);
       }
-      return amt;
+      return amt * getCachedOrFallbackRate(cur, base);
     }
 
     function calculateSettlements(expenses, companions, settings) {
@@ -3112,16 +3305,35 @@
       toggle.checked = Boolean(s.dualCurrencyEnabled);
       const rateBadge = document.getElementById('dual-rate-badge');
       const foreignEq = document.getElementById('budget-foreign-equiv');
+      const quickBar = document.getElementById('dual-currency-quick-bar');
+      const quickForeignSel = document.getElementById('quick-foreign-currency');
+      const quickBaseEl = document.getElementById('quick-base-currency');
+
       if (s.dualCurrencyEnabled) {
-        rateBadge.textContent = `1 ${s.foreignCurrency} = ${s.exchangeRate} ${s.baseCurrency}`;
+        const fCode = (s.foreignCurrency || 'JPY').toUpperCase();
+        const bCode = (s.baseCurrency || 'TWD').toUpperCase();
+        rateBadge.textContent = `1 ${fCode} ≈ ${formatRateDisplay(s.exchangeRate)} ${bCode}`;
         rateBadge.classList.remove('opacity-50');
         const eqForeign = s.exchangeRate > 0 ? totalBase / s.exchangeRate : 0;
-        foreignEq.textContent = `≈ ${s.foreignCurrency} ${formatNum(Math.round(eqForeign))}`;
+        foreignEq.textContent = `≈ ${fCode} ${formatNum(Math.round(eqForeign))}`;
         foreignEq.classList.remove('hidden');
+
+        quickBar.classList.remove('hidden');
+        quickForeignSel.innerHTML = renderCurrencyOptions(fCode);
+        quickBaseEl.textContent = bCode;
+
+        // 首次進入或匯率超過 12 小時未更新時，自動於背景抓取最新匯率
+        const pairKey = `${state.currentTripId}_${fCode}_${bCode}`;
+        const stale = !s.rateUpdatedAt || (Date.now() - s.rateUpdatedAt > 12 * 60 * 60 * 1000);
+        if (!autoFetchedPairs.has(pairKey) && stale) {
+          autoFetchedPairs.add(pairKey);
+          autoUpdateTripExchangeRate(false, true);
+        }
       } else {
         rateBadge.textContent = '單一幣別模式';
         rateBadge.classList.add('opacity-50');
         foreignEq.classList.add('hidden');
+        quickBar.classList.add('hidden');
       }
 
       const { balance, transfers } = calculateSettlements(expenses, s.companions, s);
@@ -3138,114 +3350,188 @@
 
       const settleEl = document.getElementById('settlement-list');
       if (transfers.length === 0) {
-        settleEl.innerHTML = `<div class="bg-[#EFF5F2] border border-dashed border-[#6B9080] rounded-xl p-2.5 text-center text-[#4E7A66] font-bold">✨ 目前帳目已結清，無需轉帳！</div>`;
+        settleEl.innerHTML = `<div class="text-inkLight bg-[#FAF6EE] rounded-xl px-3 py-2 border border-dashed border-[#D8C9B5] text-center">✨ 目前大家帳目已平衡，無需轉帳！</div>`;
       } else {
-        settleEl.innerHTML = transfers.map((t) => `
-          <div class="flex items-center justify-between bg-[#FAF6EE] border border-[#D8C9B5] rounded-xl px-3 py-2">
-            <div class="flex items-center gap-1.5">
-              <strong class="text-[#C44536]">${esc(t.from)}</strong>
-              <span class="text-inkLight">給</span>
-              <strong class="text-[#4E7A66]">${esc(t.to)}</strong>
+        settleEl.innerHTML = transfers.map((t) => {
+          const foreignHint = (s.dualCurrencyEnabled && s.exchangeRate > 0)
+            ? `<span class="text-[11px] text-inkLight ml-1">(≈ ${esc(s.foreignCurrency)} ${formatNum(Math.round(t.amount / s.exchangeRate))})</span>`
+            : '';
+          return `
+            <div class="flex items-center justify-between gap-2 bg-[#EFF5F2] border border-[#6B9080]/40 rounded-xl px-3 py-2">
+              <span class="font-bold text-ink">${esc(t.from)} <span class="text-[#6B9080] mx-1">➔</span> ${esc(t.to)}</span>
+              <span class="font-hand text-sm font-bold text-[#4E7A66]">${esc(s.baseCurrency)} ${formatNum(t.amount)}${foreignHint}</span>
             </div>
-            <span class="font-hand text-base font-bold text-ink">${esc(s.baseCurrency)} ${formatNum(t.amount)}</span>
-          </div>
-        `).join('');
+          `;
+        }).join('');
       }
 
-      const listEl = document.getElementById('expenses-list');
+      const expEl = document.getElementById('expenses-list');
       if (expenses.length === 0) {
-        listEl.innerHTML = `<div class="sketch-card p-5 text-center text-xs text-inkLight">還沒有記帳紀錄，點「＋ 記一筆」開始記錄旅費！</div>`;
+        expEl.innerHTML = `<div class="sketch-card p-6 text-center text-xs text-inkLight">目前還沒有記帳紀錄，點上方「＋ 記一筆」開始記錄旅費吧！</div>`;
       } else {
-        listEl.innerHTML = [...expenses].reverse().map((ex) => {
+        expEl.innerHTML = [...expenses].reverse().map((ex) => {
           const cat = CATEGORIES[ex.category] || CATEGORIES.food;
-          const isForeign = s.dualCurrencyEnabled && ex.currency === s.foreignCurrency;
-          const baseConverted = Math.round(toBaseAmount(ex, s));
+          const baseVal = Math.round(toBaseAmount(ex, s));
+          const cur = (ex.currency || s.baseCurrency || 'TWD').toUpperCase();
+          const isForeign = s.dualCurrencyEnabled && cur !== (s.baseCurrency || 'TWD').toUpperCase();
+          const splitText = (ex.splitWith && ex.splitWith.length > 0) ? ex.splitWith.join('、') : '全員';
           return `
-            <div class="sketch-card p-3 flex items-center justify-between gap-2.5">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-lg border border-[#D4C5B3]" style="background:${cat.bg}">${cat.icon}</div>
-                <div class="min-w-0">
+            <div class="sketch-card p-3 flex items-start justify-between gap-2.5">
+              <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                <span class="w-8 h-8 shrink-0 rounded-xl border-[1.4px] flex items-center justify-center text-sm" style="background:${cat.bg}; border-color:${cat.color};">${cat.icon}</span>
+                <div class="min-w-0 flex-1">
                   <div class="font-bold text-sm text-ink truncate">${esc(ex.title)}</div>
-                  <div class="text-[11px] text-inkLight truncate">
-                    ${esc(ex.date || '')} · <strong>${esc(ex.payer)}</strong> 付款 · ${(ex.splitWith || []).length}人平分
+                  <div class="text-[11px] text-inkLight mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
+                    ${ex.date ? `<span class="font-hand">📅 ${esc(ex.date)}</span>` : ''}
+                    <span>💳 ${esc(ex.payer)} 先付</span>
+                    <span class="truncate">👥 ${esc(splitText)}</span>
+                  </div>
+                  <div class="flex items-center gap-2.5 mt-1.5 text-[11px] text-inkLight font-bold">
+                    <button type="button" class="btn-edit-exp hover:text-ink" data-id="${esc(ex.id)}">✏️ 編輯</button>
+                    <button type="button" class="btn-del-exp hover:text-[#C44536]" data-id="${esc(ex.id)}">🗑️ 刪除</button>
                   </div>
                 </div>
               </div>
               <div class="text-right shrink-0">
-                <div class="font-hand text-base font-bold text-ink">
-                  ${esc(ex.currency || s.baseCurrency)} ${formatNum(ex.amount)}
-                </div>
-                ${isForeign ? `<div class="font-hand text-[11px] text-inkLight">≈ ${esc(s.baseCurrency)} ${formatNum(baseConverted)}</div>` : ''}
-                <div class="flex justify-end gap-2 mt-0.5 text-[10px] text-inkLight font-bold">
-                  <button type="button" class="btn-edit-exp hover:text-ink" data-id="${esc(ex.id)}">編輯</button>
-                  <button type="button" class="btn-del-exp hover:text-[#C44536]" data-id="${esc(ex.id)}">刪除</button>
-                </div>
+                <div class="font-hand text-base font-bold text-ink">${esc(cur)} ${formatNum(ex.amount)}</div>
+                ${isForeign ? `<div class="font-hand text-[11px] text-inkLight">≈ ${esc(s.baseCurrency)} ${formatNum(baseVal)}</div>` : ''}
               </div>
             </div>
           `;
         }).join('');
 
-        listEl.querySelectorAll('.btn-edit-exp').forEach((b) => b.addEventListener('click', () => openExpenseModal(expenses.find(x => x.id === b.dataset.id))));
-        listEl.querySelectorAll('.btn-del-exp').forEach((b) => b.addEventListener('click', () => {
-          if (!confirm('確定要刪除這筆消費紀錄？')) return;
-          state.trip.expenses = expenses.filter(x => x.id !== b.dataset.id);
-          saveTrip();
-        }));
+        expEl.querySelectorAll('.btn-edit-exp').forEach((b) => {
+          b.addEventListener('click', () => {
+            const target = expenses.find((x) => x.id === b.dataset.id);
+            if (target) openExpenseModal(target);
+          });
+        });
+        expEl.querySelectorAll('.btn-del-exp').forEach((b) => {
+          b.addEventListener('click', () => {
+            openConfirmModal('確定要刪除這筆消費紀錄嗎？', () => {
+              state.trip.expenses = expenses.filter((x) => x.id !== b.dataset.id);
+              saveTrip();
+              showToast('已刪除記帳紀錄');
+            });
+          });
+        });
       }
     }
 
-    document.getElementById('toggle-dual-currency').addEventListener('change', (e) => {
+    document.getElementById('toggle-dual-currency').addEventListener('change', async (e) => {
       state.trip.settings.dualCurrencyEnabled = e.target.checked;
+      if (e.target.checked) {
+        if (!state.trip.settings.foreignCurrency) state.trip.settings.foreignCurrency = 'JPY';
+        state.trip.settings.exchangeRate = getCachedOrFallbackRate(
+          state.trip.settings.foreignCurrency,
+          state.trip.settings.baseCurrency || 'TWD'
+        );
+        saveTrip();
+        await autoUpdateTripExchangeRate(false, false);
+      } else {
+        saveTrip();
+        showToast('已切換為單一幣別模式');
+      }
+    });
+
+    document.getElementById('quick-foreign-currency').addEventListener('change', async (e) => {
+      if (!state.trip?.settings) return;
+      const newForeign = e.target.value.toUpperCase();
+      state.trip.settings.foreignCurrency = newForeign;
+      state.trip.settings.exchangeRate = getCachedOrFallbackRate(newForeign, state.trip.settings.baseCurrency || 'TWD');
       saveTrip();
-      showToast(e.target.checked ? `已啟用雙幣別換算 (${state.trip.settings.foreignCurrency})` : '已切換為單一幣別模式');
+      await autoUpdateTripExchangeRate(false, false);
+    });
+
+    document.getElementById('btn-refresh-rate').addEventListener('click', () => {
+      autoUpdateTripExchangeRate(true, false);
     });
 
     document.getElementById('btn-budget-settings').addEventListener('click', () => {
       const s = state.trip.settings;
-      openModal('預算與雙幣別設定', `
+      let liveRate = Number(s.exchangeRate || getCachedOrFallbackRate(s.foreignCurrency || 'JPY', s.baseCurrency || 'TWD'));
+      let liveSource = s.rateSource || 'live';
+
+      openModal('預算與幣別設定', `
         <form id="form-budget-settings" class="space-y-3">
           <div class="grid grid-cols-2 gap-2.5">
             <div>
               <label class="block text-xs font-bold text-inkLight mb-1">主要結算幣別</label>
-              <input name="baseCurrency" required class="sketch-input uppercase" value="${esc(s.baseCurrency || 'TWD')}" placeholder="TWD" />
+              <select id="set-base-currency" name="baseCurrency" class="sketch-input text-sm">
+                ${renderCurrencyOptions(s.baseCurrency || 'TWD')}
+              </select>
             </div>
             <div>
               <label class="block text-xs font-bold text-inkLight mb-1">總預算上限</label>
-              <input name="budgetLimit" type="number" min="0" required class="sketch-input" value="${esc(s.budgetLimit || 0)}" />
+              <input name="budgetLimit" type="number" min="0" required class="sketch-input font-hand text-base" value="${esc(s.budgetLimit || 0)}" />
             </div>
           </div>
 
           <div class="p-3 rounded-xl bg-[#FAF6EE] border border-[#D8C9B5] space-y-2.5">
             <label class="flex items-center justify-between text-xs font-bold text-ink cursor-pointer">
-              <span>💱 啟用雙幣別外幣換算</span>
-              <input type="checkbox" name="dualCurrencyEnabled" ${s.dualCurrencyEnabled ? 'checked' : ''} class="w-4 h-4 accent-[#6B9080]" />
+              <span>💱 啟用雙幣別自動換算</span>
+              <input id="set-dual-enabled" type="checkbox" name="dualCurrencyEnabled" ${s.dualCurrencyEnabled ? 'checked' : ''} class="w-4 h-4 accent-[#6B9080]" />
             </label>
-            <div class="grid grid-cols-2 gap-2.5">
-              <div>
-                <label class="block text-[11px] font-bold text-inkLight mb-1">外幣代碼</label>
-                <input name="foreignCurrency" class="sketch-input uppercase" value="${esc(s.foreignCurrency || 'JPY')}" placeholder="JPY / KRW / USD" />
+
+            <div>
+              <label class="block text-[11px] font-bold text-inkLight mb-1">旅遊消費外幣（選擇幣別即可，免輸入匯率）</label>
+              <select id="set-foreign-currency" name="foreignCurrency" class="sketch-input text-sm">
+                ${renderCurrencyOptions(s.foreignCurrency || 'JPY')}
+              </select>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 bg-white/90 border border-dashed border-[#C9B8A3] rounded-xl px-3 py-2 text-xs">
+              <div class="min-w-0">
+                <div class="text-[10px] text-inkLight">自動換算即時匯率</div>
+                <div id="modal-live-rate-text" class="font-hand text-sm font-bold text-ink truncate">
+                  1 ${esc(s.foreignCurrency || 'JPY')} ≈ ${esc(formatRateDisplay(liveRate))} ${esc(s.baseCurrency || 'TWD')}
+                </div>
               </div>
-              <div>
-                <label class="block text-[11px] font-bold text-inkLight mb-1">匯率 (1 外幣 = ? 主幣)</label>
-                <input name="exchangeRate" type="number" step="0.0001" min="0.0001" class="sketch-input" value="${esc(s.exchangeRate || 0.215)}" />
-              </div>
+              <button type="button" id="btn-modal-refetch-rate" class="shrink-0 px-2.5 py-1 rounded-lg bg-[#FAF6EE] border border-[#C9B8A3] text-[11px] font-bold text-kraftDark">🔄 重抓</button>
             </div>
           </div>
 
           <button type="submit" class="sketch-btn w-full py-2.5 bg-[#8C6B4F] text-white font-bold text-sm">儲存設定</button>
         </form>
       `, (body) => {
-        body.querySelector('#form-budget-settings').addEventListener('submit', (e) => {
+        const baseSel = body.querySelector('#set-base-currency');
+        const foreignSel = body.querySelector('#set-foreign-currency');
+        const rateTextEl = body.querySelector('#modal-live-rate-text');
+        const refetchBtn = body.querySelector('#btn-modal-refetch-rate');
+
+        async function updatePreviewRate(force = false) {
+          const b = baseSel.value;
+          const f = foreignSel.value;
+          rateTextEl.textContent = `⏳ 正在取得 ${f} ➔ ${b} 匯率...`;
+          refetchBtn.disabled = true;
+          const res = await fetchLiveExchangeRate(f, b, force);
+          liveRate = res.rate;
+          liveSource = res.source;
+          const tag = res.source === 'live' ? '即時' : (res.source === 'same' ? '相同幣別' : '離線參考');
+          rateTextEl.textContent = `1 ${f} ≈ ${formatRateDisplay(liveRate)} ${b}（${tag}）`;
+          refetchBtn.disabled = false;
+        }
+
+        baseSel.addEventListener('change', () => updatePreviewRate(false));
+        foreignSel.addEventListener('change', () => updatePreviewRate(false));
+        refetchBtn.addEventListener('click', () => updatePreviewRate(true));
+        updatePreviewRate(false);
+
+        body.querySelector('#form-budget-settings').addEventListener('submit', async (e) => {
           e.preventDefault();
           const fd = new FormData(e.target);
-          s.baseCurrency = fd.get('baseCurrency').trim().toUpperCase() || 'TWD';
+          s.baseCurrency = (fd.get('baseCurrency') || 'TWD').toUpperCase();
           s.budgetLimit = Number(fd.get('budgetLimit') || 0);
           s.dualCurrencyEnabled = fd.get('dualCurrencyEnabled') === 'on';
-          s.foreignCurrency = fd.get('foreignCurrency').trim().toUpperCase() || 'JPY';
-          s.exchangeRate = Number(fd.get('exchangeRate') || 0.215);
+          s.foreignCurrency = (fd.get('foreignCurrency') || 'JPY').toUpperCase();
+          const finalRes = await fetchLiveExchangeRate(s.foreignCurrency, s.baseCurrency, false);
+          s.exchangeRate = finalRes.rate || liveRate;
+          s.rateSource = finalRes.source || liveSource;
+          s.rateUpdatedAt = finalRes.updatedAt || Date.now();
+          autoFetchedPairs.add(`${state.currentTripId}_${s.foreignCurrency}_${s.baseCurrency}`);
           closeModal();
           saveTrip();
-          showToast('已更新預算與匯率設定');
+          showToast(`已更新幣別設定（1 ${s.foreignCurrency} ≈ ${formatRateDisplay(s.exchangeRate)} ${s.baseCurrency}）`);
         });
       });
     });
