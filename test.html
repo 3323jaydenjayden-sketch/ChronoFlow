@@ -12,6 +12,7 @@
 
   <!-- 讓網頁從主畫面開啟時隱藏 Safari 網址列 -->
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
 
   <!-- PWA 設定檔（若有建立 manifest.json） -->
@@ -427,7 +428,7 @@
 
         <div class="flex items-center gap-1.5 shrink-0">
           <button id="btn-pwa-install" type="button" class="sketch-btn px-2 py-1.5 bg-[#E9C46A] text-ink text-[11px] font-bold" title="下載安裝手帳 App">📲 安裝</button>
-          <button id="btn-header-export-img" type="button" class="sketch-btn h-9 px-2.5 bg-[#FFFDF8] flex items-center justify-center gap-1 text-xs font-bold text-ink" title="生成並強制下載行程圖片">
+          <button id="btn-header-export-img" type="button" class="sketch-btn h-9 px-2.5 bg-[#FFFDF8] flex items-center justify-center gap-1 text-xs font-bold text-ink" title="生成手帳行程圖片">
             <span>📸</span><span class="hidden xs:inline">產圖</span>
           </button>
           <button id="btn-open-account" type="button" class="sketch-btn w-9 h-9 bg-[#FFFDF8] flex items-center justify-center text-base" title="帳號設定">
@@ -856,7 +857,7 @@
 
     <!-- ==================== 8. 強制下載安裝 PWA App 門檻畫面 ==================== -->
     <section id="pwa-force-install-gate" class="fixed inset-0 z-[90] hidden bg-[#EFE8DC]/98 backdrop-blur-md flex justify-center overflow-y-auto">
-      <div class="w-full max-w-[480px] min-h-screen journal-paper px-5 py-8 flex flex-col justify-between">
+      <div class="w-full max-w-[480px] min-h-[100dvh] journal-paper px-5 py-6 flex flex-col justify-between">
         <div class="my-auto space-y-4">
           <!-- App 品牌視覺 -->
           <div class="text-center">
@@ -871,6 +872,11 @@
           <!-- 動態平台安裝卡片 -->
           <div class="sketch-card p-5 pt-6 space-y-4 animate-pop">
             <div class="washi-tape bg-[#E9C46A]"></div>
+            <!-- 平台教學手動切換（自動偵測並預選正確系統） -->
+            <div id="pwa-gate-platform-tabs" class="grid grid-cols-2 gap-1 bg-[#F3ECE0] p-1 rounded-xl border border-[#D4C5B3]">
+              <button id="btn-gate-tab-ios" type="button" class="py-1.5 text-xs font-bold rounded-lg text-inkLight">🍎 iPhone / iPad</button>
+              <button id="btn-gate-tab-android" type="button" class="py-1.5 text-xs font-bold rounded-lg text-inkLight">🤖 Android / 電腦</button>
+            </div>
             <div id="pwa-gate-platform-box" class="space-y-3 text-xs text-ink leading-relaxed"></div>
 
             <div class="pt-2 dashed-divider space-y-2">
@@ -1765,14 +1771,53 @@
     const authErrorEl = document.getElementById('auth-error');
     let authMode = 'signin';
 
-    function setAuthError(msg) {
-      if (!msg) {
+    function setAuthError(msg, html = '') {
+      if (!msg && !html) {
         authErrorEl.classList.add('hidden');
-        authErrorEl.textContent = '';
+        authErrorEl.innerHTML = '';
+      } else if (html) {
+        authErrorEl.innerHTML = html;
+        authErrorEl.classList.remove('hidden');
       } else {
         authErrorEl.textContent = msg;
         authErrorEl.classList.remove('hidden');
       }
+    }
+
+    function showFriendlyAuthError(prefix, err) {
+      const code = err?.code || '';
+      if (code === 'auth/unauthorized-domain') {
+        const currentHost = window.location.hostname || '(本機檔案)';
+        setAuthError('', `
+          <div class="space-y-2 leading-relaxed">
+            <p class="font-bold">⚠️ 此網域尚未加入 Firebase 授權名單（auth/unauthorized-domain）</p>
+            <p>請前往 <strong>Firebase Console ➔ Authentication ➔ Settings ➔ Authorized domains（已授權網域）</strong>，新增以下網域即可啟用 Google 登入：</p>
+            <div class="flex items-center justify-between gap-2 bg-white border border-[#E07A5F]/60 rounded-lg px-2.5 py-1.5">
+              <code class="font-hand text-xs font-bold text-ink truncate">${esc(currentHost)}</code>
+              <button type="button" id="btn-copy-auth-domain" class="shrink-0 px-2 py-0.5 rounded bg-[#E07A5F] text-white text-[11px] font-bold">📋 複製網域</button>
+            </div>
+            <p class="text-[11px] text-inkLight">💡 設定前，您也可以先使用下方的「電子郵件登入／註冊」或「本機示範模式」。</p>
+          </div>
+        `);
+        document.getElementById('btn-copy-auth-domain')?.addEventListener('click', () => copyText(currentHost));
+        return;
+      }
+
+      const errorMap = {
+        'auth/popup-closed-by-user': '您已關閉 Google 登入視窗，請再點一次重試。',
+        'auth/cancelled-popup-request': '已取消重複的登入請求，請再試一次。',
+        'auth/popup-blocked': '登入彈出視窗遭到瀏覽器封鎖，請允許彈出視窗或改用電子郵件登入。',
+        'auth/invalid-credential': '電子郵件或密碼不正確，請重新確認。',
+        'auth/wrong-password': '密碼不正確，請重新輸入或點擊「忘記密碼」。',
+        'auth/user-not-found': '找不到此電子郵件帳號，請先切換到「註冊帳號」。',
+        'auth/email-already-in-use': '此電子郵件已註冊過，請切換到「密碼登入」。',
+        'auth/weak-password': '密碼強度不足，請設定至少 6 碼以上的密碼。',
+        'auth/invalid-email': '電子郵件格式不正確，請檢查後重試。',
+        'auth/too-many-requests': '嘗試次數過多，請稍候幾分鐘再試。',
+        'auth/network-request-failed': '網路連線不穩定，請確認網路狀態後再試。'
+      };
+      const friendly = errorMap[code] || err?.message || '未知錯誤';
+      setAuthError(`${prefix}：${friendly}`);
     }
 
     function setAuthMode(mode) {
@@ -1797,7 +1842,7 @@
       try {
         await signInWithPopup(auth, googleProvider);
       } catch (err) {
-        setAuthError(`Google 登入失敗：${err.message}`);
+        showFriendlyAuthError('Google 登入失敗', err);
       }
     });
 
@@ -1818,7 +1863,7 @@
           await signInWithEmailAndPassword(auth, email, password);
         }
       } catch (err) {
-        setAuthError(`驗證失敗：${err.message}`);
+        showFriendlyAuthError('驗證失敗', err);
       }
     });
 
@@ -1832,7 +1877,7 @@
         await sendPasswordResetEmail(auth, email);
         showToast('密碼重設信已寄出，請檢查信箱');
       } catch (err) {
-        setAuthError(`寄送失敗：${err.message}`);
+        showFriendlyAuthError('寄送失敗', err);
       }
     });
 
@@ -4200,11 +4245,74 @@
       joinTripByCode(new FormData(e.target).get('code'));
     });
 
-    // ---------- 19. 行程生成手帳風格圖片（強制下載 PNG + 整趟行程長圖） ----------
+    // ---------- 19. 📸 生成手帳行程圖片（即時預覽、4款紙張風格、下載與分享） ----------
+    const EXPORT_PAPER_THEMES = {
+      classic: {
+        name: '經典米紙',
+        bg: '#FAF6EE',
+        dot: '#DFD3C3',
+        cardBg: '#FFFDF8',
+        border: '#6D5849',
+        accent: '#8C6B4F',
+        tape: '#E9C46A',
+        pillBg: '#EFE7DA',
+        noteBg: '#F6F1E7',
+        swatchBg: '#FBE6A2',
+        swatchBorder: '#C79B3B'
+      },
+      sakura: {
+        name: '櫻花粉紙',
+        bg: '#FDF3F5',
+        dot: '#EBCBD2',
+        cardBg: '#FFFCFD',
+        border: '#7A545E',
+        accent: '#C46C84',
+        tape: '#E69FB2',
+        pillBg: '#F7E3E8',
+        noteBg: '#FAF0F2',
+        swatchBg: '#FAC8D6',
+        swatchBorder: '#C46C84'
+      },
+      matcha: {
+        name: '抹茶淡綠',
+        bg: '#F2F6F1',
+        dot: '#CBDAC8',
+        cardBg: '#FCFDFB',
+        border: '#4E6354',
+        accent: '#6B9080',
+        tape: '#9CC0A9',
+        pillBg: '#E3EDE5',
+        noteBg: '#EEF4EF',
+        swatchBg: '#C2DEC9',
+        swatchBorder: '#5E856B'
+      },
+      sky: {
+        name: '晴空牛仔',
+        bg: '#F1F6FA',
+        dot: '#C7D8E6',
+        cardBg: '#FCFDFE',
+        border: '#495E73',
+        accent: '#5B85AA',
+        tape: '#91B6D4',
+        pillBg: '#E2ECF5',
+        noteBg: '#EDF3F8',
+        swatchBg: '#B7D5EE',
+        swatchBorder: '#4F7BA1'
+      }
+    };
+
+    const exportImgState = {
+      scope: 'day', // 'day' | 'all'
+      theme: 'classic', // 'classic' | 'sakura' | 'matcha' | 'sky'
+      showDetails: true,
+      includeFlightHotel: false,
+      lastCanvas: null,
+      lastDataUrl: '',
+      lastFileName: 'TabiNote.png'
+    };
+
     function triggerForceBlobDownload(blob, fileName) {
-      // 使用 application/octet-stream 強制瀏覽器執行檔案下載，避免直接開啟圖片預覽分頁
-      const forceBlob = new Blob([blob], { type: 'application/octet-stream' });
-      const url = URL.createObjectURL(forceBlob);
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = fileName;
@@ -4218,232 +4326,634 @@
       }, 1500);
     }
 
-    function forceDownloadCanvas(canvas, fileName) {
-      return new Promise((resolve) => {
-        if (typeof canvas.toBlob === 'function') {
-          canvas.toBlob((blob) => {
-            if (blob) {
-              triggerForceBlobDownload(blob, fileName);
-              resolve(blob);
-              return;
-            }
-            const fallbackUrl = canvas.toDataURL('image/png');
-            const a = document.createElement('a');
-            a.href = fallbackUrl;
-            a.download = fileName;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            resolve(null);
-          }, 'image/png');
-        } else {
-          const fallbackUrl = canvas.toDataURL('image/png');
-          const a = document.createElement('a');
-          a.href = fallbackUrl;
-          a.download = fileName;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          resolve(null);
-        }
-      });
+    function drawCanvasRoundRect(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + w, y, x + w, y + h, radius);
+      ctx.arcTo(x + w, y + h, x, y + h, radius);
+      ctx.arcTo(x, y + h, x, y, radius);
+      ctx.arcTo(x, y, x + w, y, radius);
+      ctx.closePath();
     }
 
-    function buildItineraryCanvas(dayIndices) {
-      const days = state.trip.days || [];
-      const selected = dayIndices.filter((idx) => days[idx]);
-      const width = 750;
-      const rowH = 92;
-      const dayHeaderH = 62;
-
-      let contentHeight = 138;
-      selected.forEach((idx) => {
-        const items = days[idx]?.items || [];
-        contentHeight += dayHeaderH + Math.max(1, items.length) * rowH + 22;
+    function wrapCanvasLines(ctx, text, maxWidth) {
+      const str = String(text || '');
+      if (!str) return [];
+      const paragraphs = str.split('\n');
+      const lines = [];
+      paragraphs.forEach((para) => {
+        let current = '';
+        for (const ch of para) {
+          const test = current + ch;
+          if (ctx.measureText(test).width > maxWidth && current) {
+            lines.push(current);
+            current = ch;
+          } else {
+            current = test;
+          }
+        }
+        if (current) lines.push(current);
       });
-      const height = Math.max(460, contentHeight + 68);
+      return lines;
+    }
+
+    function buildJournalItineraryCanvas(options) {
+      const theme = EXPORT_PAPER_THEMES[options.theme] || EXPORT_PAPER_THEMES.classic;
+      const days = state.trip.days || [];
+      const selectedIndices = options.scope === 'all'
+        ? days.map((_, i) => i)
+        : [state.activeDayIndex];
+      const validIndices = selectedIndices.filter((i) => days[i]);
+
+      const width = 760;
+      const padX = 36;
+      const cardX = 96;
+      const cardW = width - cardX - padX;
+      const fontFamily = '"Zen Maru Gothic", -apple-system, BlinkMacSystemFont, sans-serif';
+
+      // 先建立量測用 context 精準計算高度，避免任何文字裁切
+      const measureCanvas = document.createElement('canvas');
+      const mCtx = measureCanvas.getContext('2d');
+
+      const flights = options.includeFlightHotel ? (state.trip.flights || []) : [];
+      const hotels = options.includeFlightHotel ? (state.trip.hotels || []) : [];
+      const hasSummary = options.includeFlightHotel && (flights.length > 0 || hotels.length > 0);
+
+      let totalItemsCount = 0;
+      const dayLayouts = validIndices.map((dayIdx) => {
+        const day = days[dayIdx];
+        const items = day.items || [];
+        totalItemsCount += items.length;
+
+        const itemLayouts = items.map((it) => {
+          mCtx.font = `bold 20px ${fontFamily}`;
+          const titleLines = wrapCanvasLines(mCtx, it.title || '未命名行程', cardW - 44);
+
+          let addrLines = [];
+          let noteLines = [];
+          if (options.showDetails) {
+            if (it.address) {
+              mCtx.font = `500 15px ${fontFamily}`;
+              addrLines = wrapCanvasLines(mCtx, it.address, cardW - 64);
+            }
+            if (it.note) {
+              mCtx.font = `400 15px ${fontFamily}`;
+              noteLines = wrapCanvasLines(mCtx, it.note, cardW - 64);
+            }
+          }
+
+          let cardH = 56; // 頂部時間／分類列
+          cardH += Math.max(1, titleLines.length) * 28 + 8;
+          if (addrLines.length > 0) cardH += addrLines.length * 22 + 6;
+          if (noteLines.length > 0) cardH += noteLines.length * 22 + 24;
+          cardH += 14;
+          return { item: it, titleLines, addrLines, noteLines, cardH };
+        });
+
+        return { dayIdx, day, itemLayouts };
+      });
+
+      // 計算總高度
+      let totalH = 38 + 148 + 26; // 上邊距 + 封面標題卡 + 間距
+      if (hasSummary) {
+        totalH += 56 + (flights.length + hotels.length) * 34 + 28;
+      }
+      dayLayouts.forEach((dl) => {
+        totalH += 52; // DAY 標題列
+        if (dl.itemLayouts.length === 0) {
+          totalH += 82;
+        } else {
+          dl.itemLayouts.forEach((il) => {
+            totalH += il.cardH + 22;
+          });
+        }
+        totalH += 16;
+      });
+      totalH += 54; // 底部落款
 
       const canvas = document.createElement('canvas');
       canvas.width = width;
-      canvas.height = height;
+      canvas.height = Math.max(520, totalH);
       const ctx = canvas.getContext('2d');
 
-      // 米白點陣背景
-      ctx.fillStyle = '#FAF6EE';
-      ctx.fillRect(0, 0, width, height);
-      ctx.fillStyle = '#DFD3C3';
-      for (let x = 20; x < width; x += 24) {
-        for (let y = 20; y < height; y += 24) {
+      // 1. 手帳點陣紙張底色
+      ctx.fillStyle = theme.bg;
+      ctx.fillRect(0, 0, width, canvas.height);
+      ctx.fillStyle = theme.dot;
+      for (let x = 20; x < width; x += 22) {
+        for (let y = 20; y < canvas.height; y += 22) {
           ctx.beginPath();
           ctx.arc(x, y, 1.5, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
-      // 主標題
-      ctx.fillStyle = '#4A3B32';
-      ctx.font = 'bold 30px sans-serif';
-      ctx.fillText(`📒 ${state.trip.title}`, 40, 68);
-
-      ctx.fillStyle = '#847163';
-      ctx.font = '16px sans-serif';
-      const subtitle = selected.length === 1
-        ? `單日手帳匯出 · DAY ${selected[0] + 1}`
-        : `完整行程手帳 · 共 ${selected.length} 天`;
-      ctx.fillText(subtitle, 40, 98);
-
-      ctx.strokeStyle = '#6D5849';
+      // 2. 外框手繪虛線邊框
+      ctx.save();
+      ctx.strokeStyle = theme.dot;
       ctx.lineWidth = 2;
-      ctx.setLineDash([8, 6]);
-      ctx.beginPath();
-      ctx.moveTo(40, 118);
-      ctx.lineTo(width - 40, 118);
+      ctx.setLineDash([7, 7]);
+      drawCanvasRoundRect(ctx, 16, 16, width - 32, canvas.height - 32, 20);
       ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.restore();
 
-      let y = 152;
-      selected.forEach((dayIdx) => {
-        const curDay = days[dayIdx];
-        const items = curDay?.items || [];
-        const exportFc = getForecastForDay(curDay, dayIdx);
-        const exportWx = exportFc ? ` · ${getWeatherInfoByCode(exportFc.code).icon} ${exportFc.min}°~${exportFc.max}°C` : '';
+      // 3. 頂部標題卡片 + 紙膠帶
+      let y = 42;
+      const headerW = width - padX * 2;
+      const headerH = 138;
+      ctx.fillStyle = 'rgba(74, 59, 50, 0.08)';
+      drawCanvasRoundRect(ctx, padX + 4, y + 4, headerW, headerH, 20);
+      ctx.fill();
 
-        // 當天標題列
-        ctx.fillStyle = '#8C6B4F';
-        ctx.font = 'bold 22px sans-serif';
-        ctx.fillText(`DAY ${dayIdx + 1} · ${curDay.title || ''} ${curDay.date ? '(' + curDay.date + ')' : ''}${exportWx}`, 40, y + 6);
-        y += 34;
+      ctx.fillStyle = theme.cardBg;
+      ctx.strokeStyle = theme.border;
+      ctx.lineWidth = 2;
+      drawCanvasRoundRect(ctx, padX, y, headerW, headerH, 20);
+      ctx.fill();
+      ctx.stroke();
 
-        if (items.length === 0) {
+      // 頂部紙膠帶
+      ctx.save();
+      ctx.translate(width / 2, y);
+      ctx.rotate(-0.02);
+      ctx.fillStyle = theme.tape;
+      ctx.globalAlpha = 0.88;
+      ctx.fillRect(-52, -10, 104, 20);
+      ctx.restore();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#847163';
+      ctx.font = `700 12px ${fontFamily}`;
+      ctx.fillText('✦  TABINOTE TRAVEL JOURNAL  ✦', width / 2, y + 34);
+
+      ctx.fillStyle = '#4A3B32';
+      ctx.font = `700 30px ${fontFamily}`;
+      ctx.fillText((state.trip.title || '旅遊手帳').slice(0, 22), width / 2, y + 76);
+
+      // 日期與天數摘要膠囊
+      const dateStr = state.trip.startDate
+        ? `${state.trip.startDate.replace(/-/g, '/')}${state.trip.endDate ? ' - ' + state.trip.endDate.slice(5).replace(/-/g, '/') : ''}`
+        : `共 ${days.length} 天行程`;
+      const scopeText = options.scope === 'all'
+        ? `完整 ${validIndices.length} 天`
+        : `Day ${state.activeDayIndex + 1}`;
+      const metaLabel = `📅 ${dateStr}   |   🗓️ ${scopeText} · ${totalItemsCount} 個行程`;
+
+      ctx.font = `700 13px ${fontFamily}`;
+      const pillW = Math.min(headerW - 48, ctx.measureText(metaLabel).width + 36);
+      ctx.fillStyle = theme.pillBg;
+      drawCanvasRoundRect(ctx, (width - pillW) / 2, y + 94, pillW, 28, 14);
+      ctx.fill();
+      ctx.fillStyle = '#5C4B3C';
+      ctx.fillText(metaLabel, width / 2, y + 113);
+      ctx.textAlign = 'left';
+
+      y += headerH + 28;
+
+      // 4. 航班與住宿摘要卡（勾選時顯示）
+      if (hasSummary) {
+        const sumH = 44 + (flights.length + hotels.length) * 34 + 14;
+        ctx.fillStyle = theme.cardBg;
+        ctx.strokeStyle = theme.border;
+        ctx.lineWidth = 1.6;
+        drawCanvasRoundRect(ctx, padX, y, headerW, sumH, 16);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = theme.accent;
+        ctx.font = `700 15px ${fontFamily}`;
+        ctx.fillText('✈️ 航班與住宿摘要', padX + 20, y + 30);
+
+        let sy = y + 58;
+        ctx.fillStyle = '#4A3B32';
+        ctx.font = `500 14px ${fontFamily}`;
+        flights.forEach((fl) => {
+          const line = `✈️ ${fl.airline || ''} ${fl.code || ''} · ${fl.depCode || ''} ${fl.depTime || ''} ➔ ${fl.arrCode || ''} ${fl.arrTime || ''} ${fl.date ? '(' + fl.date + ')' : ''}`;
+          ctx.fillText(line.slice(0, 52), padX + 20, sy);
+          sy += 34;
+        });
+        hotels.forEach((ht) => {
+          const line = `🏨 ${ht.name || ''} · ${ht.checkIn || ''} ~ ${ht.checkOut || ''}`;
+          ctx.fillText(line.slice(0, 52), padX + 20, sy);
+          sy += 34;
+        });
+
+        y += sumH + 24;
+      }
+
+      // 5. 逐日繪製行程時間軸與手繪卡片
+      dayLayouts.forEach(({ dayIdx, day, itemLayouts }) => {
+        // DAY 膠囊標籤
+        ctx.fillStyle = theme.accent;
+        drawCanvasRoundRect(ctx, padX, y, 78, 30, 10);
+        ctx.fill();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = `700 14px ${fontFamily}`;
+        ctx.textAlign = 'center';
+        ctx.fillText(`DAY ${dayIdx + 1}`, padX + 39, y + 20);
+        ctx.textAlign = 'left';
+
+        const dayDateLabel = day.date ? formatShortDate(day.date) : '';
+        const dayFc = getForecastForDay(day, dayIdx);
+        const wxLabel = dayFc ? `${getWeatherInfoByCode(dayFc.code).icon} ${dayFc.min}°~${dayFc.max}°` : '';
+
+        ctx.fillStyle = '#847163';
+        ctx.font = `700 14px ${fontFamily}`;
+        let hx = padX + 92;
+        if (dayDateLabel) {
+          ctx.fillText(dayDateLabel, hx, y + 20);
+          hx += ctx.measureText(dayDateLabel).width + 12;
+        }
+
+        ctx.fillStyle = '#4A3B32';
+        ctx.font = `700 18px ${fontFamily}`;
+        ctx.fillText((day.title || `第 ${dayIdx + 1} 天行程`).slice(0, 22), hx, y + 21);
+
+        if (wxLabel) {
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#5B85AA';
+          ctx.font = `700 13px ${fontFamily}`;
+          ctx.fillText(wxLabel, width - padX, y + 20);
+          ctx.textAlign = 'left';
+        }
+
+        y += 48;
+
+        if (itemLayouts.length === 0) {
+          ctx.fillStyle = theme.cardBg;
+          ctx.strokeStyle = theme.dot;
+          ctx.lineWidth = 1.5;
+          drawCanvasRoundRect(ctx, cardX, y, cardW, 64, 14);
+          ctx.fill();
+          ctx.stroke();
+
           ctx.fillStyle = '#847163';
-          ctx.font = '17px sans-serif';
-          ctx.fillText('這一天目前還沒有安排行程項目', 48, y + 36);
-          y += rowH + 14;
-        } else {
-          items.forEach((it, idx) => {
-            const cat = CATEGORIES[it.category] || CATEGORIES.spot;
+          ctx.font = `500 15px ${fontFamily}`;
+          ctx.fillText('這一天尚未安排行程項目', cardX + 20, y + 38);
+          y += 84;
+          return;
+        }
 
-            // 卡片底框
-            ctx.fillStyle = '#FFFDF8';
-            ctx.strokeStyle = '#6D5849';
-            ctx.lineWidth = 1.6;
-            ctx.beginPath();
-            if (typeof ctx.roundRect === 'function') {
-              ctx.roundRect(40, y, width - 80, 76, 14);
-            } else {
-              ctx.rect(40, y, width - 80, 76);
-            }
+        const timelineX = padX + 24;
+        const firstCircleY = y + 36;
+        let lastCircleY = firstCircleY;
+        const cardTopPositions = [];
+        let probeY = y;
+        itemLayouts.forEach((il) => {
+          cardTopPositions.push(probeY);
+          lastCircleY = probeY + 36;
+          probeY += il.cardH + 22;
+        });
+
+        // 左側虛線時間軸
+        if (itemLayouts.length > 1) {
+          ctx.save();
+          ctx.strokeStyle = '#C9B8A3';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([5, 6]);
+          ctx.beginPath();
+          ctx.moveTo(timelineX, firstCircleY);
+          ctx.lineTo(timelineX, lastCircleY);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 繪製每張行程卡片
+        itemLayouts.forEach((il, idx) => {
+          const it = il.item;
+          const cat = CATEGORIES[it.category] || CATEGORIES.spot;
+          const cy = cardTopPositions[idx];
+
+          // 時間軸編號圓點
+          ctx.fillStyle = cat.color;
+          ctx.strokeStyle = theme.border;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(timelineX, cy + 36, 16, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = `700 15px ${fontFamily}`;
+          ctx.textAlign = 'center';
+          ctx.fillText(String(idx + 1), timelineX, cy + 41);
+          ctx.textAlign = 'left';
+
+          // 卡片陰影與本體
+          ctx.fillStyle = 'rgba(74, 59, 50, 0.07)';
+          drawCanvasRoundRect(ctx, cardX + 3, cy + 3, cardW, il.cardH, 16);
+          ctx.fill();
+
+          ctx.fillStyle = theme.cardBg;
+          ctx.strokeStyle = theme.border;
+          ctx.lineWidth = 1.7;
+          drawCanvasRoundRect(ctx, cardX, cy, cardW, il.cardH, 16);
+          ctx.fill();
+          ctx.stroke();
+
+          // 卡片頂部迷你紙膠帶
+          ctx.save();
+          ctx.translate(cardX + cardW / 2, cy);
+          ctx.rotate(idx % 2 === 0 ? -0.02 : 0.02);
+          ctx.fillStyle = cat.tape;
+          ctx.globalAlpha = 0.8;
+          ctx.fillRect(-32, -7, 64, 14);
+          ctx.restore();
+
+          // 第一列：時間 + 分類標籤 + 預估花費 + 已造訪章
+          let tx = cardX + 20;
+          const row1Y = cy + 20;
+
+          if (it.time) {
+            ctx.font = `700 13px ${fontFamily}`;
+            const timeW = ctx.measureText(it.time).width + 20;
+            ctx.fillStyle = theme.pillBg;
+            drawCanvasRoundRect(ctx, tx, row1Y, timeW, 24, 8);
+            ctx.fill();
+            ctx.fillStyle = '#4A3B32';
+            ctx.fillText(it.time, tx + 10, row1Y + 17);
+            tx += timeW + 10;
+          }
+
+          const catText = `${cat.icon} ${cat.label}`;
+          ctx.font = `700 12px ${fontFamily}`;
+          const catW = ctx.measureText(catText).width + 20;
+          ctx.fillStyle = cat.bg;
+          ctx.strokeStyle = cat.color;
+          ctx.lineWidth = 1.2;
+          drawCanvasRoundRect(ctx, tx, row1Y, catW, 24, 12);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = cat.color;
+          ctx.fillText(catText, tx + 10, row1Y + 16);
+          tx += catW + 10;
+
+          if (Number(it.cost) > 0) {
+            const costText = `${it.currency || 'JPY'} ${formatNum(it.cost)}`;
+            ctx.fillStyle = '#847163';
+            ctx.font = `700 12px ${fontFamily}`;
+            ctx.fillText(costText, tx, row1Y + 17);
+          }
+
+          if (it.done) {
+            const doneText = '✓ 已造訪';
+            ctx.font = `700 12px ${fontFamily}`;
+            const doneW = ctx.measureText(doneText).width + 18;
+            ctx.fillStyle = '#EAF4EE';
+            ctx.strokeStyle = '#6B9080';
+            ctx.lineWidth = 1;
+            drawCanvasRoundRect(ctx, cardX + cardW - doneW - 18, row1Y, doneW, 24, 12);
             ctx.fill();
             ctx.stroke();
+            ctx.fillStyle = '#4A7060';
+            ctx.fillText(doneText, cardX + cardW - doneW - 9, row1Y + 16);
+          }
 
-            // 左側時間與序號
-            ctx.fillStyle = cat.color;
-            ctx.font = 'bold 18px sans-serif';
-            ctx.fillText(`${idx + 1}. ${it.time || '--:--'}`, 58, y + 32);
-
-            // 標題
-            ctx.fillStyle = '#4A3B32';
-            ctx.font = 'bold 20px sans-serif';
-            const titleText = `${cat.icon} ${(it.title || '').slice(0, 22)}`;
-            ctx.fillText(titleText, 175, y + 32);
-
-            // 地址／備註
-            ctx.fillStyle = '#847163';
-            ctx.font = '15px sans-serif';
-            const subText = (it.address || it.note || '旅日手帳精選站點').slice(0, 34);
-            ctx.fillText(`📍 ${subText}`, 175, y + 58);
-
-            // 預估費用
-            if (Number(it.cost) > 0) {
-              ctx.fillStyle = '#8C6B4F';
-              ctx.font = 'bold 15px sans-serif';
-              ctx.textAlign = 'right';
-              ctx.fillText(`${it.currency || 'JPY'} ${formatNum(it.cost)}`, width - 58, y + 32);
-              ctx.textAlign = 'left';
-            }
-
-            y += rowH;
+          // 第二列：行程標題
+          let innerY = cy + 68;
+          ctx.fillStyle = '#4A3B32';
+          ctx.font = `700 20px ${fontFamily}`;
+          il.titleLines.forEach((line) => {
+            ctx.fillText(line, cardX + 20, innerY);
+            innerY += 28;
           });
-          y += 22;
-        }
+
+          // 第三列：地點地址（若勾選顯示）
+          if (il.addrLines.length > 0) {
+            ctx.fillStyle = '#5B85AA';
+            ctx.font = `500 14px ${fontFamily}`;
+            il.addrLines.forEach((line, lIdx) => {
+              ctx.fillText(lIdx === 0 ? `📍 ${line}` : `    ${line}`, cardX + 20, innerY + 2);
+              innerY += 22;
+            });
+            innerY += 4;
+          }
+
+          // 第四列：備註虛線小框（若勾選顯示）
+          if (il.noteLines.length > 0) {
+            const noteBoxH = il.noteLines.length * 22 + 16;
+            ctx.save();
+            ctx.fillStyle = theme.noteBg;
+            ctx.strokeStyle = theme.dot;
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash([4, 4]);
+            drawCanvasRoundRect(ctx, cardX + 20, innerY - 6, cardW - 40, noteBoxH, 10);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.fillStyle = '#6D5849';
+            ctx.font = `400 14px ${fontFamily}`;
+            let ny = innerY + 14;
+            il.noteLines.forEach((line) => {
+              ctx.fillText(line, cardX + 32, ny);
+              ny += 22;
+            });
+          }
+        });
+
+        y = probeY + 16;
       });
 
-      // 頁尾手帳落款
+      // 6. 底部手帳落款
+      ctx.textAlign = 'center';
       ctx.fillStyle = '#847163';
-      ctx.font = '14px sans-serif';
-      ctx.fillText('Generated by 旅日手帳 TabiNote', 40, height - 26);
+      ctx.font = `500 13px ${fontFamily}`;
+      ctx.fillText('✦  Generated by 旅日手帳 TabiNote  ✦', width / 2, canvas.height - 28);
+      ctx.textAlign = 'left';
+
       return canvas;
     }
 
-    async function exportItineraryImage(allDays = false) {
+    function refreshExportPreviewCanvas() {
       if (!state.trip) return;
-      const days = state.trip.days || [];
-      const dayIndices = allDays ? days.map((_, i) => i) : [state.activeDayIndex];
+      const canvas = buildJournalItineraryCanvas(exportImgState);
+      const dataUrl = canvas.toDataURL('image/png');
       const safeTitle = (state.trip.title || 'TabiNote').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 20);
-      const fileName = allDays
+      const fileName = exportImgState.scope === 'all'
         ? `${safeTitle}_完整行程.png`
         : `${safeTitle}_DAY${state.activeDayIndex + 1}.png`;
 
-      const canvas = buildItineraryCanvas(dayIndices);
-      const dataUrl = canvas.toDataURL('image/png');
+      exportImgState.lastCanvas = canvas;
+      exportImgState.lastDataUrl = dataUrl;
+      exportImgState.lastFileName = fileName;
 
-      // 立即強制觸發下載
-      const pngBlob = await forceDownloadCanvas(canvas, fileName);
-      showToast(`⬇️ 已強制開始下載：${fileName}`);
+      const previewImg = document.getElementById('export-preview-img');
+      if (previewImg) previewImg.src = dataUrl;
+    }
 
-      let canNativeShare = false;
-      try {
-        if (pngBlob && navigator.canShare && typeof File === 'function') {
-          const shareFile = new File([pngBlob], fileName, { type: 'image/png' });
-          canNativeShare = navigator.canShare({ files: [shareFile] });
-        }
-      } catch (_) {}
+    function openExportImageModal(defaultAll = false) {
+      if (!state.trip) return;
+      const days = state.trip.days || [];
+      exportImgState.scope = defaultAll && days.length > 1 ? 'all' : 'day';
 
-      openModal(allDays ? '📸 完整行程長圖已下載' : `📸 DAY ${state.activeDayIndex + 1} 行程圖已下載`, `
-        <div class="space-y-3 text-center">
-          <div class="text-xs font-bold text-[#4A7060] bg-[#EFF5F2] border border-[#6B9080] rounded-xl py-2 px-3">
-            ✅ 已自動觸發強制下載（${esc(fileName)}）
+      openModal('📸 生成手帳行程圖片', `
+        <div class="space-y-3.5">
+          <!-- 1. 匯出範圍 -->
+          <div>
+            <p class="text-xs font-bold text-inkLight mb-1.5">匯出範圍</p>
+            <div class="grid grid-cols-2 gap-1.5 bg-[#EFE7DA] p-1 rounded-xl border border-[#D4C5B3]">
+              <button type="button" data-scope="day" class="exp-scope-btn py-2 text-xs font-bold rounded-lg transition-all">📄 只匯出 Day ${state.activeDayIndex + 1}</button>
+              <button type="button" data-scope="all" class="exp-scope-btn py-2 text-xs font-bold rounded-lg transition-all">📚 完整 ${days.length} 天總覽</button>
+            </div>
           </div>
-          <img src="${dataUrl}" alt="行程手帳圖片" class="w-full max-h-72 object-contain rounded-xl border-[1.6px] border-[#6D5849] shadow-md bg-[#FAF6EE]" />
-          <div class="space-y-2">
-            <button type="button" id="btn-force-redownload-png" class="sketch-btn inline-flex items-center justify-center gap-1.5 w-full py-2.5 bg-[#8C6B4F] text-white text-sm font-bold">
-              <span>⬇️</span> 再次強制下載 PNG 檔案
+
+          <!-- 2. 手帳紙張風格 -->
+          <div>
+            <p class="text-xs font-bold text-inkLight mb-1.5">手帳紙張風格</p>
+            <div class="grid grid-cols-4 gap-2">
+              ${Object.entries(EXPORT_PAPER_THEMES).map(([key, t]) => `
+                <button type="button" data-theme="${key}" class="exp-theme-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-xl border-[1.6px] transition-all">
+                  <span class="w-6 h-6 rounded-full border-2 mb-1.5 shadow-inner" style="background:${t.swatchBg}; border-color:${t.swatchBorder};"></span>
+                  <span class="text-[11px] font-bold text-ink">${t.name}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- 3. 顯示細項勾選 -->
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2 bg-[#FFFDF8] border border-[#D4C5B3] rounded-xl px-3 py-2.5 text-xs font-bold text-ink">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="chk-exp-details" type="checkbox" class="w-4 h-4 accent-[#6B9080]" ${exportImgState.showDetails ? 'checked' : ''} />
+              <span>顯示地點與備註</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer">
+              <input id="chk-exp-flight-hotel" type="checkbox" class="w-4 h-4 accent-[#6B9080]" ${exportImgState.includeFlightHotel ? 'checked' : ''} />
+              <span>附上航班與住宿摘要</span>
+            </label>
+          </div>
+
+          <!-- 4. 即時預覽畫布框 -->
+          <div class="rounded-2xl border-[1.6px] border-[#6D5849] bg-[#F3ECE0] p-2.5 space-y-2">
+            <div class="max-h-[300px] overflow-y-auto rounded-xl border border-[#D4C5B3] bg-[#FAF6EE] shadow-inner">
+              <img id="export-preview-img" src="" alt="手帳行程圖片預覽" class="w-full h-auto block" style="-webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto;" />
+            </div>
+            <p class="text-[11px] text-center text-inkLight">💡 手機版也可直接「長按上方圖片」儲存至相簿</p>
+          </div>
+
+          <!-- 5. 底部下載與分享操作鈕 -->
+          <div class="grid grid-cols-2 gap-2.5 pt-0.5">
+            <button type="button" id="btn-exp-download-png" class="sketch-btn py-2.5 bg-[#8C6B4F] text-white text-xs font-bold flex items-center justify-center gap-1.5">
+              <span>⬇️</span> 下載 PNG 圖片
             </button>
-            ${canNativeShare ? `
-              <button type="button" id="btn-share-save-photo" class="sketch-btn inline-flex items-center justify-center gap-1.5 w-full py-2.5 bg-[#6B9080] text-white text-xs font-bold">
-                <span>📤</span> 呼叫手機分享／直接存入相簿
-              </button>
-            ` : ''}
-            ${!allDays && days.length > 1 ? `
-              <button type="button" id="btn-export-full-trip-png" class="sketch-btn inline-flex items-center justify-center gap-1.5 w-full py-2 bg-[#FFFDF8] text-ink text-xs font-bold">
-                <span>📚</span> 強制下載整趟 ${days.length} 天完整行程長圖
-              </button>
-            ` : ''}
+            <button type="button" id="btn-exp-share-png" class="sketch-btn py-2.5 bg-[#6B9080] text-white text-xs font-bold flex items-center justify-center gap-1.5">
+              <span>📤</span> 分享給旅伴
+            </button>
           </div>
-          <p class="text-[11px] text-inkLight">若瀏覽器阻擋自動下載，點擊上方按鈕或長按圖片即可儲存</p>
         </div>
       `);
 
-      document.getElementById('btn-force-redownload-png')?.addEventListener('click', () => {
-        forceDownloadCanvas(canvas, fileName);
-        showToast(`⬇️ 已重新觸發下載：${fileName}`);
+      function syncExportOptionUI() {
+        document.querySelectorAll('.exp-scope-btn').forEach((btn) => {
+          const active = btn.dataset.scope === exportImgState.scope;
+          btn.className = active
+            ? 'exp-scope-btn py-2 text-xs font-bold rounded-lg bg-white text-ink shadow-sm transition-all'
+            : 'exp-scope-btn py-2 text-xs font-bold rounded-lg text-inkLight hover:text-ink transition-all';
+        });
+        document.querySelectorAll('.exp-theme-btn').forEach((btn) => {
+          const active = btn.dataset.theme === exportImgState.theme;
+          btn.className = active
+            ? 'exp-theme-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-xl border-[1.8px] border-[#5C4B3C] bg-[#F5EDE0] shadow-[2px_2px_0_#DFD3C3] transition-all'
+            : 'exp-theme-btn flex flex-col items-center justify-center py-2.5 px-1 rounded-xl border-[1.4px] border-[#D4C5B3] bg-[#FFFDF8] hover:bg-[#FAF6EE] transition-all';
+        });
+      }
+
+      syncExportOptionUI();
+      refreshExportPreviewCanvas();
+
+      document.querySelectorAll('.exp-scope-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          exportImgState.scope = btn.dataset.scope;
+          syncExportOptionUI();
+          refreshExportPreviewCanvas();
+        });
       });
 
-      document.getElementById('btn-share-save-photo')?.addEventListener('click', async () => {
-        if (!pngBlob) return;
-        try {
-          const shareFile = new File([pngBlob], fileName, { type: 'image/png' });
-          await navigator.share({ title: state.trip.title || '旅日手帳', files: [shareFile] });
-        } catch (_) {}
+      document.querySelectorAll('.exp-theme-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          exportImgState.theme = btn.dataset.theme;
+          syncExportOptionUI();
+          refreshExportPreviewCanvas();
+        });
       });
 
-      document.getElementById('btn-export-full-trip-png')?.addEventListener('click', () => {
-        exportItineraryImage(true);
+      document.getElementById('chk-exp-details').addEventListener('change', (e) => {
+        exportImgState.showDetails = e.target.checked;
+        refreshExportPreviewCanvas();
+      });
+
+      document.getElementById('chk-exp-flight-hotel').addEventListener('change', (e) => {
+        exportImgState.includeFlightHotel = e.target.checked;
+        refreshExportPreviewCanvas();
+      });
+
+      // 使用者主動點擊「下載 PNG 圖片」才執行下載
+      document.getElementById('btn-exp-download-png').addEventListener('click', () => {
+        const canvas = exportImgState.lastCanvas;
+        const fileName = exportImgState.lastFileName;
+        if (!canvas) return;
+        if (typeof canvas.toBlob === 'function') {
+          canvas.toBlob((blob) => {
+            if (blob) {
+              triggerForceBlobDownload(blob, fileName);
+              showToast(`⬇️ 已下載：${fileName}`);
+            }
+          }, 'image/png');
+        } else {
+          const a = document.createElement('a');
+          a.href = exportImgState.lastDataUrl;
+          a.download = fileName;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          showToast(`⬇️ 已下載：${fileName}`);
+        }
+      });
+
+      // 點擊「分享給旅伴」呼叫系統原生分享（支援手機直接傳 LINE / 存相簿）
+      document.getElementById('btn-exp-share-png').addEventListener('click', () => {
+        const canvas = exportImgState.lastCanvas;
+        const fileName = exportImgState.lastFileName;
+        if (!canvas) return;
+
+        const fallbackShare = () => {
+          if (navigator.share) {
+            navigator.share({
+              title: state.trip.title || '旅日手帳',
+              text: `分享我的旅遊行程：${state.trip.title || '旅日手帳'}`
+            }).catch(() => {});
+          } else {
+            showToast('電腦版瀏覽器不支援直接分享，請點左側「下載 PNG 圖片」傳送給旅伴！');
+          }
+        };
+
+        if (typeof canvas.toBlob === 'function' && navigator.canShare && typeof File === 'function') {
+          canvas.toBlob(async (blob) => {
+            if (!blob) return fallbackShare();
+            try {
+              const file = new File([blob], fileName, { type: 'image/png' });
+              if (navigator.canShare({ files: [file] })) {
+                await navigator.share({
+                  title: state.trip.title || '旅日手帳',
+                  files: [file]
+                });
+              } else {
+                fallbackShare();
+              }
+            } catch (err) {
+              if (err?.name !== 'AbortError') fallbackShare();
+            }
+          }, 'image/png');
+        } else {
+          fallbackShare();
+        }
       });
     }
 
-    document.getElementById('btn-header-export-img').addEventListener('click', () => exportItineraryImage(false));
-    document.getElementById('btn-day-export-img').addEventListener('click', () => exportItineraryImage(false));
+    document.getElementById('btn-header-export-img').addEventListener('click', () => openExportImageModal(false));
+    document.getElementById('btn-day-export-img').addEventListener('click', () => openExportImageModal(false));
 
     // ---------- 20. PWA 安裝提示、Service Worker 與防檢視保護初始化 ----------
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
@@ -4499,22 +5009,58 @@
     const pwaGatePlatformBox = document.getElementById('pwa-gate-platform-box');
     const pwaGateNativeBtn = document.getElementById('btn-gate-native-install');
     const pwaGateIosArrow = document.getElementById('pwa-gate-ios-arrow');
+    const pwaGateTabIos = document.getElementById('btn-gate-tab-ios');
+    const pwaGateTabAndroid = document.getElementById('btn-gate-tab-android');
+    const pwaGateTabsWrap = document.getElementById('pwa-gate-platform-tabs');
 
-    const isStandaloneApp =
-      window.matchMedia?.('(display-mode: standalone)')?.matches ||
-      window.navigator.standalone === true ||
-      document.referrer.includes('android-app://');
+    function detectIsIOSDevice() {
+      const ua = navigator.userAgent || '';
+      const isClassicIOS = /iPad|iPhone|iPod/i.test(ua);
+      // 支援 iPadOS 與 iPhone Safari 開啟「切換為電腦版網站」時回報 Macintosh 的情況
+      const isTouchMac = (navigator.platform === 'MacIntel' || /Macintosh/i.test(ua)) &&
+        ((navigator.maxTouchPoints && navigator.maxTouchPoints > 1) || 'ontouchend' in document);
+      const isMobileSafari = /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(ua) &&
+        window.matchMedia?.('(pointer: coarse)')?.matches;
+      return (isClassicIOS || isTouchMac || isMobileSafari) && !window.MSStream;
+    }
+
+    function checkIsStandaloneApp() {
+      return Boolean(
+        window.matchMedia?.('(display-mode: standalone)')?.matches ||
+        window.matchMedia?.('(display-mode: fullscreen)')?.matches ||
+        window.matchMedia?.('(display-mode: minimal-ui)')?.matches ||
+        window.navigator.standalone === true ||
+        document.referrer.includes('android-app://')
+      );
+    }
+
+    let isStandaloneApp = checkIsStandaloneApp();
+    let gateSelectedPlatform = detectIsIOSDevice() ? 'ios' : 'android';
+
+    function updateGateTabUI() {
+      const isIosTab = gateSelectedPlatform === 'ios';
+      if (pwaGateTabIos) {
+        pwaGateTabIos.className = isIosTab
+          ? 'py-1.5 text-xs font-bold rounded-lg bg-white text-ink shadow-sm'
+          : 'py-1.5 text-xs font-bold rounded-lg text-inkLight';
+      }
+      if (pwaGateTabAndroid) {
+        pwaGateTabAndroid.className = !isIosTab
+          ? 'py-1.5 text-xs font-bold rounded-lg bg-white text-ink shadow-sm'
+          : 'py-1.5 text-xs font-bold rounded-lg text-inkLight';
+      }
+    }
 
     function renderForceInstallGate() {
       if (!pwaGateEl || !pwaGatePlatformBox) return;
 
       const ua = navigator.userAgent || '';
       const isInAppBrowser = /Line|FBAN|FBAV|Instagram|MicroMessenger|Weibo/i.test(ua);
-      const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
 
       pwaGateIosArrow?.classList.add('hidden');
 
       if (isInAppBrowser) {
+        pwaGateTabsWrap?.classList.add('hidden');
         pwaGateNativeBtn?.classList.add('hidden');
         pwaGatePlatformBox.innerHTML = `
           <div class="bg-[#FDECE9] border border-[#E07A5F] rounded-xl p-3 text-[#9E3223]">
@@ -4530,19 +5076,22 @@
         return;
       }
 
-      if (isIOS) {
+      pwaGateTabsWrap?.classList.remove('hidden');
+      updateGateTabUI();
+
+      if (gateSelectedPlatform === 'ios') {
         pwaGateNativeBtn?.classList.add('hidden');
         pwaGateIosArrow?.classList.remove('hidden');
         pwaGatePlatformBox.innerHTML = `
           <div class="bg-[#FFF8E3] border border-[#E9C46A] rounded-xl p-3">
-            <strong>🍎 iPhone / iPad 強制安裝步驟（Safari）：</strong><br/>
-            因 iOS 系統限制，需由 Safari 手動加入主畫面才能以全螢幕 App 啟動。
+            <strong>🍎 iPhone / iPad 安裝步驟（Safari）：</strong><br/>
+            請透過 Safari 加入主畫面，才能以全螢幕 App 模式解鎖使用。
           </div>
           <ol class="list-decimal pl-5 space-y-2 text-ink">
-            <li>點擊 Safari 底部工具列中間的 <strong>「分享按鈕（方框＋向上箭頭 ⬆️）」</strong>。</li>
+            <li>點擊 Safari 底部工具列正中央的 <strong>「分享按鈕（方框＋向上箭頭 ⬆️）」</strong>。</li>
             <li>往下滑動選單，點擊 <strong>「加入主畫面」➕</strong>。</li>
             <li>點擊右上角 <strong>「新增」</strong> 完成下載安裝。</li>
-            <li>關閉此分頁，直接從手機桌面點擊 <strong>「旅日手帳」圖示</strong> 即可解鎖使用！</li>
+            <li>關閉目前 Safari 分頁，直接從手機桌面點擊 <strong>「旅日手帳」圖示</strong> 即可解鎖進入！</li>
           </ol>
         `;
         return;
@@ -4575,7 +5124,18 @@
       }
     }
 
+    pwaGateTabIos?.addEventListener('click', () => {
+      gateSelectedPlatform = 'ios';
+      renderForceInstallGate();
+    });
+
+    pwaGateTabAndroid?.addEventListener('click', () => {
+      gateSelectedPlatform = 'android';
+      renderForceInstallGate();
+    });
+
     function initForcePwaInstallGate() {
+      isStandaloneApp = checkIsStandaloneApp();
       if (isStandaloneApp) {
         pwaInstallBtn?.classList.add('hidden');
         pwaGateEl?.classList.add('hidden');
@@ -4596,6 +5156,14 @@
 
     initForcePwaInstallGate();
 
+    window.addEventListener('pageshow', () => {
+      if (checkIsStandaloneApp()) {
+        pwaInstallBtn?.classList.add('hidden');
+        pwaGateEl?.classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+      }
+    });
+
     document.getElementById('btn-gate-preview-bypass')?.addEventListener('click', () => {
       pwaGateEl?.classList.add('hidden');
       document.body.classList.remove('overflow-hidden');
@@ -4603,10 +5171,7 @@
     });
 
     document.getElementById('btn-gate-recheck')?.addEventListener('click', () => {
-      const nowStandalone =
-        window.matchMedia?.('(display-mode: standalone)')?.matches ||
-        window.navigator.standalone === true ||
-        document.referrer.includes('android-app://');
+      const nowStandalone = checkIsStandaloneApp();
       if (nowStandalone) {
         pwaGateEl?.classList.add('hidden');
         document.body.classList.remove('overflow-hidden');
@@ -4645,7 +5210,10 @@
       e.preventDefault();
       state.deferredInstallPrompt = e;
       if (pwaInstallBtn) pwaInstallBtn.classList.remove('hidden');
-      if (!isStandaloneApp) renderForceInstallGate();
+      if (!checkIsStandaloneApp()) {
+        gateSelectedPlatform = 'android';
+        renderForceInstallGate();
+      }
     });
 
     window.addEventListener('appinstalled', () => {
@@ -4670,7 +5238,7 @@
     pwaInstallBtn.addEventListener('click', async () => {
       if (await triggerNativePwaInstall()) return;
 
-      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+      const isIOS = detectIsIOSDevice();
       openModal('📲 下載安裝 旅日手帳 App', `
         <div class="space-y-3 text-xs text-ink">
           <div class="bg-[#FFF8E3] border border-[#E9C46A] rounded-xl p-3 leading-relaxed">
@@ -4680,15 +5248,15 @@
             }
           </div>
           <div class="grid grid-cols-1 gap-2">
-            <button type="button" id="btn-modal-force-dl-png" class="sketch-btn py-2.5 bg-[#8C6B4F] text-white font-bold">📸 強制下載今日行程圖片（PNG）</button>
-            <button type="button" id="btn-modal-force-dl-json" class="sketch-btn py-2.5 bg-[#FFFDF8] text-ink font-bold">💾 強制下載整本手帳資料備份（JSON）</button>
+            <button type="button" id="btn-modal-force-dl-png" class="sketch-btn py-2.5 bg-[#8C6B4F] text-white font-bold">📸 生成手帳行程圖片（PNG）</button>
+            <button type="button" id="btn-modal-force-dl-json" class="sketch-btn py-2.5 bg-[#FFFDF8] text-ink font-bold">💾 下載整本手帳資料備份（JSON）</button>
           </div>
         </div>
       `);
 
       document.getElementById('btn-modal-force-dl-png')?.addEventListener('click', () => {
         closeModal();
-        exportItineraryImage(false);
+        openExportImageModal(false);
       });
       document.getElementById('btn-modal-force-dl-json')?.addEventListener('click', () => {
         downloadTripJsonBackup();
