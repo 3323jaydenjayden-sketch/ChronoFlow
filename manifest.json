@@ -1,7 +1,7 @@
 {
   "name": "TabiNote",
   "short_name": "TabiNote",
-  "start_url": "./ChronoFlow.html",
+  "start_url": "./test.html",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",
